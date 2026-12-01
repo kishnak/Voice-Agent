@@ -165,7 +165,7 @@ export const config = {
   adminAlertPhone: val('ADMIN_ALERT_PHONE') || '',
 
   supabase: { url: val('SUPABASE_URL'), key: val('SUPABASE_SERVICE_ROLE_KEY') || val('SUPABASE_KEY') },
-  groq: { key: val('GROQ_API_KEY'), model: val('GROQ_MODEL') || 'llama-3.3-70b-versatile' },
+  groq: { key: val('GROQ_API_KEY'), model: val('GROQ_MODEL') || 'openai/gpt-oss-20b' },
   openai: {
     key: val('OPENAI_API_KEY'),
     model: val('OPENAI_MODEL') || 'gpt-4o-mini',

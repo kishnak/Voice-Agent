@@ -43,7 +43,7 @@ services:
       - key: SARVAM_TTS_VOICE
         value: priya
       - key: GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-20b
       - key: AZURE_SPEECH_REGION
         value: centralindia
       - key: AWS_REGION
@@ -127,7 +127,7 @@ services:
       - key: SARVAM_TTS_VOICE
         value: priya
       - key: GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-20b
       - key: AZURE_SPEECH_REGION
         value: centralindia
       - key: AWS_REGION

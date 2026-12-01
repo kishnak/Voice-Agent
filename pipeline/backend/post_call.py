@@ -132,7 +132,7 @@ async def handle_call_end(
             from groq import Groq
             client = Groq(api_key=groq_key)
             resp = client.chat.completions.create(
-                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
                 messages=[
                     {
                         "role": "system",
