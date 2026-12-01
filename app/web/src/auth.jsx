@@ -37,8 +37,16 @@ export function AuthProvider({ children }) {
     refresh();
   }, [refresh]);
 
-  const login = async (email, password) => {
-    const { token, user } = await api.post('/auth/login', { email, password });
+  const login = async (email, password, { portal = 'customer' } = {}) => {
+    const { token, user } = await api.post('/auth/login', { email, password, portal });
+    setToken(token);
+    setUser(user);
+    await refresh();
+    return user;
+  };
+
+  const adminLogin = async (email, password) => {
+    const { token, user } = await api.post('/auth/admin-login', { email, password });
     setToken(token);
     setUser(user);
     await refresh();
@@ -64,7 +72,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthCtx.Provider value={{ user, tenant, setTenant, switchTenant, loading, login, signup, logout, refresh }}>
+    <AuthCtx.Provider value={{ user, tenant, setTenant, switchTenant, loading, login, adminLogin, signup, logout, refresh }}>
       {children}
     </AuthCtx.Provider>
   );

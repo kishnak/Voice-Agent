@@ -71,8 +71,17 @@ export default function Onboarding() {
   // Step 1+2+3: create the tenant (with pasted knowledge + agent config + Gate-2 KYC submission)
   const createBusiness = async () => {
     if (!biz.name.trim()) return toast('Enter your business name', 'err');
-    if (kyc.accepted_aup === false && (kyc.pan || kyc.business_proof_id || kyc.website_url)) {
-      return toast('Accept the Inbound-Only Acceptable Use & Indemnity confirmation to submit KYC', 'err');
+    const hasAnyKyc = Boolean(kyc.pan || kyc.aadhaar_ref || kyc.business_proof_id || kyc.website_url || kyc.privacy_policy_url || kyc.accepted_aup);
+    if (hasAnyKyc) {
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(kyc.pan.trim())) {
+        return toast('Enter a valid 10-character PAN (e.g., ABCDE1234F) to submit KYC', 'err');
+      }
+      if (!kyc.aadhaar_ref.trim() || !kyc.business_proof_id.trim()) {
+        return toast('Aadhaar/DigiLocker reference and Business Registration ID are required for KYC', 'err');
+      }
+      if (!kyc.accepted_aup) {
+        return toast('Accept the Inbound-Only Acceptable Use & Indemnity confirmation to submit KYC', 'err');
+      }
     }
     setBusy(true);
     try {

@@ -303,24 +303,49 @@ router.post('/me/phone', tenantRequired, async (req, res, next) => {
   }
 });
 
-// Submit KYC (Gate 2 self-serve step)
+// Submit KYC (Gate 2 self-serve step — strict PAN + Business Proof + Digital Presence + AUP required)
+const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const HTTP_URL_RE = /^https?:\/\/.+/i;
+
 router.post('/me/kyc', tenantRequired, async (req, res, next) => {
   try {
     const b = req.body || {};
-    // Require the click-wrap AUP acknowledgment
+    const pan = String(b.pan || '').trim().toUpperCase();
+    const aadhaarRef = String(b.aadhaar_ref || '').trim();
+    const proofType = String(b.business_proof_type || '').trim();
+    const proofId = String(b.business_proof_id || '').trim();
+    const websiteUrl = String(b.website_url || '').trim();
+    const gbpUrl = String(b.gbp_url || '').trim();
+    const privacyUrl = String(b.privacy_policy_url || '').trim();
+
+    if (!PAN_RE.test(pan)) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Valid 10-character Business/Signatory PAN is required (e.g., ABCDE1234F).' });
+    }
+    if (!aadhaarRef) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Aadhaar / DigiLocker verification reference is required.' });
+    }
+    if (!proofType || !proofId) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Business registration proof type and ID (Udyam / GST / Clinical / Shop & Est.) are required.' });
+    }
+    if (!HTTP_URL_RE.test(websiteUrl) && !HTTP_URL_RE.test(gbpUrl)) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Provide a valid live Website URL or Google Business Profile link (https://...).' });
+    }
+    if (!HTTP_URL_RE.test(privacyUrl)) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'A public Privacy Policy URL (https://...) is required.' });
+    }
     if (!b.accepted_aup) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'You must accept the Inbound-Only AUP and No Clinical/Legal Advice Indemnity before submitting KYC.' });
     }
     const patch = {
       kyc_status: 'submitted',
-      kyc_pan: b.pan || null,
-      kyc_aadhaar_ref: b.aadhaar_ref || null,
+      kyc_pan: pan,
+      kyc_aadhaar_ref: aadhaarRef,
       kyc_aadhaar_otp_verified: b.aadhaar_otp_verified === true,
-      kyc_business_proof_type: b.business_proof_type || null,
-      kyc_business_proof_id: b.business_proof_id || null,
-      kyc_website_url: b.website_url || null,
-      kyc_gbp_url: b.gbp_url || null,
-      kyc_privacy_policy_url: b.privacy_policy_url || null,
+      kyc_business_proof_type: proofType,
+      kyc_business_proof_id: proofId,
+      kyc_website_url: websiteUrl || null,
+      kyc_gbp_url: gbpUrl || null,
+      kyc_privacy_policy_url: privacyUrl,
       kyc_submitted_at: new Date().toISOString(),
       is_bfsi: b.is_bfsi === true,
       accepted_aup_at: new Date().toISOString(),

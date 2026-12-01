@@ -9,7 +9,8 @@ const SHOW_DEV_LOGINS = import.meta.env.DEV && import.meta.env.VITE_HIDE_DEMO_LO
 
 export default function Auth({ mode }) {
   const isLogin = mode === 'login';
-  const { login, signup } = useAuth();
+  const isAdmin = mode === 'admin';
+  const { login, adminLogin, signup } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
@@ -21,9 +22,16 @@ export default function Auth({ mode }) {
     e.preventDefault();
     setBusy(true);
     try {
-      if (isLogin) await login(form.email, form.password);
-      else await signup(form.email, form.password, form.name);
-      nav('/app');
+      if (isAdmin) {
+        await adminLogin(form.email, form.password);
+        nav('/app/admin');
+      } else if (isLogin) {
+        await login(form.email, form.password, { portal: 'customer' });
+        nav('/app');
+      } else {
+        await signup(form.email, form.password, form.name);
+        nav('/app');
+      }
     } catch (err) {
       toast(err.message || 'Something went wrong', 'err');
     } finally {
@@ -80,13 +88,21 @@ export default function Auth({ mode }) {
         {/* Auth Card */}
         <div className="p-8 rounded-3xl bg-white border-2 border-slate-200/90 shadow-xl space-y-6">
           <div className="text-center space-y-1">
+            {isAdmin && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-100 border border-violet-300 text-violet-800 text-[10px] font-mono font-bold uppercase mb-1">
+                <ShieldCheck className="w-3 h-3" />
+                <span>Platform Admin Console</span>
+              </div>
+            )}
             <h1 className="text-2xl font-bold text-slate-950 tracking-tight font-heading">
-              {isLogin ? 'Welcome back' : 'Create your account'}
+              {isAdmin ? 'Admin Sign In' : isLogin ? 'Customer Portal Sign In' : 'Create Business Account'}
             </h1>
             <p className="text-xs text-slate-600">
-              {isLogin
+              {isAdmin
+                ? 'Restricted to KishnaxAI Platform Administrators (KYC & Telephony Control)'
+                : isLogin
                 ? 'Sign in to access your AI receptionist dashboard'
-                : 'Get your AI receptionist live in under 5 minutes'}
+                : 'Register your business — PAN & business KYC required before live telephony'}
             </p>
           </div>
 
@@ -182,25 +198,31 @@ export default function Auth({ mode }) {
             <button
               type="submit"
               disabled={busy}
-              className="w-full mt-2 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/20 active:scale-95 disabled:opacity-50"
+              className={`w-full mt-2 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 disabled:opacity-50 ${
+                isAdmin
+                  ? 'bg-violet-600 hover:bg-violet-700 text-white shadow-violet-500/20'
+                  : 'bg-emerald-500 hover:bg-emerald-600 text-slate-950 shadow-emerald-500/20'
+              }`}
             >
-              <span>{isLogin ? 'Sign In to Dashboard' : 'Create Account'}</span>
+              <span>{isAdmin ? 'Enter Admin Console' : isLogin ? 'Sign In to Dashboard' : 'Create Business Account'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           {/* Footer toggle */}
-          <div className="text-center pt-2">
-            <span className="text-xs text-slate-600">
-              {isLogin ? "Don't have an account yet?" : 'Already registered?'}
-            </span>{' '}
-            <Link
-              to={isLogin ? '/signup' : '/login'}
-              className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
-            >
-              {isLogin ? 'Create one for free' : 'Sign in here'}
-            </Link>
-          </div>
+          {!isAdmin && (
+            <div className="text-center pt-2">
+              <span className="text-xs text-slate-600">
+                {isLogin ? "Don't have an account yet?" : 'Already registered?'}
+              </span>{' '}
+              <Link
+                to={isLogin ? '/signup' : '/login'}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+              >
+                {isLogin ? 'Create one for free' : 'Sign in here'}
+              </Link>
+            </div>
+          )}
         </div>
       </motion.div>
     </div>

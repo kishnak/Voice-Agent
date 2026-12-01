@@ -58,6 +58,7 @@ export default function App() {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/test-3" element={<Navigate to="/demo" replace />} />
         <Route path="/login" element={user ? (user.role === 'admin' ? <Navigate to="/app/admin" replace /> : <Navigate to="/app" replace />) : <Auth mode="login" />} />
+        <Route path="/admin-login" element={user ? (user.role === 'admin' ? <Navigate to="/app/admin" replace /> : <Navigate to="/app" replace />) : <Auth mode="admin" />} />
         <Route path="/signup" element={user ? (user.role === 'admin' ? <Navigate to="/app/admin" replace /> : <Navigate to="/app" replace />) : <Auth mode="signup" />} />
 
         <Route
