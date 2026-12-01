@@ -1,0 +1,304 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-muted);padding:9px 14px;cursor:pointer;font-size:12px;font-family:var(--font-sans);white-space:nowrap}
+.tab.active{color:var(--text-accent);border-bottom-color:var(--border-accent)}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
+.section{font-size:10px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.flow-step{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.flow-step:last-child{border-bottom:none}
+.step-num{width:26px;height:26px;border-radius:50%;background:var(--bg-accent);color:var(--text-accent);font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.step-title{font-size:13px;font-weight:500;color:var(--text-primary)}
+.step-sub{font-size:11px;color:var(--text-secondary);margin-top:2px;line-height:1.6}
+.step-tag{display:inline-block;font-size:9px;padding:2px 7px;border-radius:3px;margin-left:6px;vertical-align:middle}
+.tag-free{background:var(--bg-success);color:var(--text-success)}
+.tag-paid{background:var(--bg-warning);color:var(--text-warning)}
+.tag-fallback{background:var(--bg-pro);color:var(--text-pro)}
+.pipeline-row{display:grid;grid-template-columns:140px 1fr 160px;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);align-items:start}
+.pipeline-row:last-child{border-bottom:none}
+.layer-name{font-size:12px;font-weight:500;color:var(--text-primary)}
+.primary-tool{font-size:12px;color:var(--text-accent)}
+.fallback-tools{font-size:11px;color:var(--text-secondary);margin-top:3px}
+.code-block{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);margin:8px 0;line-height:1.8;overflow-x:auto}
+.hl{color:var(--text-accent)}
+.hl-g{color:var(--text-success)}
+.hl-y{color:var(--text-warning)}
+.flag-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);align-items:flex-start}
+.flag-row:last-child{border-bottom:none}
+.flag{font-size:10px;padding:2px 8px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+.flag-keep{background:var(--bg-success);color:var(--text-success)}
+.flag-skip{background:var(--bg-danger);color:var(--text-danger)}
+.flag-ref{background:var(--bg-pro);color:var(--text-pro)}
+.onboard-step{display:flex;gap:0}
+.onboard-dot{display:flex;flex-direction:column;align-items:center;width:40px;flex-shrink:0}
+.dot{width:32px;height:32px;border-radius:50%;background:var(--bg-accent);color:var(--text-accent);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.dot-line{width:2px;flex:1;background:var(--border);min-height:24px;margin:2px 0}
+.onboard-content{padding:0 0 20px 12px}
+.onboard-title{font-size:13px;font-weight:500;color:var(--text-primary)}
+.onboard-desc{font-size:11px;color:var(--text-secondary);margin-top:3px;line-height:1.6}
+.onboard-chip{display:inline-block;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-size:10px;color:var(--text-muted);margin:3px 2px 0}
+</style>
+
+<h2 class="sr-only">Pipecat voice agent — complete system model, customer flow, onboarding, and code flags</h2>
+
+<div class="tabs">
+  <button class="tab active" onclick="show('pipeline',this)">Pipeline + fallbacks</button>
+  <button class="tab" onclick="show('customer',this)">Customer experience</button>
+  <button class="tab" onclick="show('onboard',this)">Onboarding flow</button>
+  <button class="tab" onclick="show('flags',this)">Code flags</button>
+</div>
+
+<div id="tab-pipeline">
+  <div class="card">
+    <div class="section">Primary stack + free fallbacks per layer</div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">📞 Phone</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Routes calls</div></div>
+      <div>
+        <div class="primary-tool">Exotel <span class="step-tag tag-paid">₹0.75/min</span></div>
+        <div class="fallback-tools">Fallback 1: Twilio <span class="step-tag tag-paid">₹0.72/min — $15 free trial</span></div>
+        <div class="fallback-tools">Fallback 2: Plivo <span class="step-tag tag-paid">₹0.50/min — India cheap</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">No free option exists for phone. Exotel trial credits cover early testing.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🎙️ STT English</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Voice → text</div></div>
+      <div>
+        <div class="primary-tool">Deepgram Nova-2 <span class="step-tag tag-paid">$200 free → ₹0.36/min</span></div>
+        <div class="fallback-tools">Fallback 1: Google STT <span class="step-tag tag-free">$300 free (90 days)</span></div>
+        <div class="fallback-tools">Fallback 2: faster-whisper (self-host) <span class="step-tag tag-free">completely free, runs on CPU</span></div>
+        <div class="fallback-tools">Fallback 3: Vosk <span class="step-tag tag-free">offline, open source, ₹0 forever</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">faster-whisper on Railway free tier CPU = ₹0 but adds ~800ms latency. Use as last resort.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🎙️ STT Hindi</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Hindi → text</div></div>
+      <div>
+        <div class="primary-tool">Sarvam Saaras v2 <span class="step-tag tag-free">free credits (Indian devs)</span></div>
+        <div class="fallback-tools">Fallback 1: Google STT Hindi <span class="step-tag tag-free">included in $300 credit, best Hindi</span></div>
+        <div class="fallback-tools">Fallback 2: faster-whisper Hindi <span class="step-tag tag-free">supports Hindi, self-hosted, free</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">Sarvam → Google STT Hindi → faster-whisper. All 3 handle Hindi well.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🧠 LLM</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Thinks + decides</div></div>
+      <div>
+        <div class="primary-tool">Groq Llama 3.3 70B <span class="step-tag tag-free">generous free tier</span></div>
+        <div class="fallback-tools">Fallback 1: Gemini 1.5 Flash <span class="step-tag tag-free">1M tokens/day free via AI Studio</span></div>
+        <div class="fallback-tools">Fallback 2: NVIDIA build.nvidia.com <span class="step-tag tag-free">36 free LLM endpoints</span></div>
+        <div class="fallback-tools">Fallback 3: Ollama (self-host Llama 3) <span class="step-tag tag-free">free, needs 8GB RAM</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">Groq free tier covers ~50 tenants at moderate load before throttling. Fallback chain kicks in automatically.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🔊 TTS English</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Text → voice</div></div>
+      <div>
+        <div class="primary-tool">Deepgram Aura <span class="step-tag tag-free">included in $200 credit</span></div>
+        <div class="fallback-tools">Upgrade: ElevenLabs Turbo v2.5 <span class="step-tag tag-paid">10K chars/mo free, then $5/mo</span></div>
+        <div class="fallback-tools">Fallback 1: edge-tts (Microsoft) <span class="step-tag tag-free">completely free, decent quality</span></div>
+        <div class="fallback-tools">Fallback 2: Kokoro-82M <span class="step-tag tag-free">open source, high quality, self-host</span></div>
+        <div class="fallback-tools">Fallback 3: gTTS (Google) <span class="step-tag tag-free">free, robotic but works</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">edge-tts is the best free fallback — Microsoft's neural voices, zero cost, pip install edge-tts.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🔊 TTS Hindi</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Hindi text → voice</div></div>
+      <div>
+        <div class="primary-tool">Sarvam Bulbul-v2 <span class="step-tag tag-free">free credits (Indian devs)</span></div>
+        <div class="fallback-tools">Fallback 1: edge-tts Hindi <span class="step-tag tag-free">Microsoft Swara/Madhur voices, free</span></div>
+        <div class="fallback-tools">Fallback 2: gTTS Hindi <span class="step-tag tag-free">Google, robotic but works, free</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">edge-tts has decent Hindi voices (hi-IN-SwaraNeural). Not Sarvam quality but passable.</div>
+    </div>
+    <div class="pipeline-row">
+      <div><div class="layer-name">🗄️ Database</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">All tenant data</div></div>
+      <div>
+        <div class="primary-tool">Supabase <span class="step-tag tag-free">free tier (500MB)</span></div>
+        <div class="fallback-tools">Fallback: Neon <span class="step-tag tag-free">serverless Postgres, pgvector, free tier</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">No real reason to fall back — Supabase free covers first 50 tenants easily.</div>
+    </div>
+    <div class="pipeline-row" style="border-bottom:none">
+      <div><div class="layer-name">📁 Recordings</div><div style="font-size:10px;color:var(--text-muted);margin-top:2px">Audio storage</div></div>
+      <div>
+        <div class="primary-tool">Cloudflare R2 <span class="step-tag tag-free">10GB free/mo</span></div>
+        <div class="fallback-tools">Fallback: Supabase Storage <span class="step-tag tag-free">1GB free, already in stack</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted)">At ~1MB/call, R2 free tier covers 10,000 calls/mo. No fallback needed early on.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section">Fallback logic in code (one config, auto-switches)</div>
+    <div class="code-block">
+<span class="hl-g"># Automatic fallback chain — agent.py</span>
+STT_CHAIN = {
+  <span class="hl">"en"</span>: [<span class="hl">"deepgram"</span>, <span class="hl-g">"google"</span>, <span class="hl-g">"faster_whisper"</span>],
+  <span class="hl">"hi"</span>: [<span class="hl">"sarvam"</span>,   <span class="hl-g">"google_hi"</span>, <span class="hl-g">"faster_whisper"</span>],
+}
+TTS_CHAIN = {
+  <span class="hl">"en"</span>: [<span class="hl">"deepgram_aura"</span>, <span class="hl-g">"edge_tts"</span>, <span class="hl-g">"gtts"</span>],
+  <span class="hl">"hi"</span>: [<span class="hl">"sarvam_bulbul"</span>, <span class="hl-g">"edge_tts_hi"</span>, <span class="hl-g">"gtts_hi"</span>],
+}
+LLM_CHAIN = [<span class="hl">"groq"</span>, <span class="hl-g">"gemini_flash"</span>, <span class="hl-g">"nvidia_nemotron"</span>]
+
+<span class="hl-y"># When primary hits credit limit → auto-fallback to next</span>
+<span class="hl-y"># Zero downtime. No manual switching needed.</span>
+    </div>
+  </div>
+</div>
+
+<div id="tab-customer" style="display:none">
+  <div class="card">
+    <div class="section">What happens on every call — customer's experience</div>
+    <div class="flow-step">
+      <div class="step-num">1</div>
+      <div><div class="step-title">Customer dials the business number</div><div class="step-sub">Their existing Airtel/Jio number, unchanged. Call forwards to your platform via SIP or *21* forwarding. Answers in under 2 rings.</div></div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">2</div>
+      <div><div class="step-title">Agent greets in the right language</div><div class="step-sub">First 3 seconds: language detected from caller's first word. Hindi → Sarvam pipeline. English → Deepgram pipeline. "Namaste! Apollo Dental mein aapka swagat hai, main Priya bol rahi hoon..."</div></div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">3</div>
+      <div><div class="step-title">Natural conversation — not a menu</div><div class="step-sub">No "press 1 for appointments". Customer speaks naturally. Agent understands intent, asks clarifying questions, uses filler words ("Ek second...") so it never sounds like a robot reading a script.</div></div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">4</div>
+      <div><div class="step-title">Agent takes action mid-call</div><div class="step-sub">Books appointment → Cal.com API called live during the call.<br>Sends info → SMS via MSG91 while still talking.<br>Can't answer → "Main aapka number note kar leti hoon, koi team member aapko call karega."</div></div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">5</div>
+      <div><div class="step-title">Escalation if needed</div><div class="step-sub">Customer frustrated or complex issue → "Main aapko abhi humari team se connect karti hoon." Call transferred to human staff number. Agent never leaves caller stranded.</div></div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">6</div>
+      <div><div class="step-title">Call ends — automatic post-call</div><div class="step-sub">Recording saved to R2. Transcript generated. Groq writes a 3-line summary. Business owner gets WhatsApp: "New call: Rohit Sharma, appointment booked for Tuesday 3pm, root canal."</div></div>
+    </div>
+    <div class="flow-step" style="border-bottom:none">
+      <div class="step-num">7</div>
+      <div><div class="step-title">Business owner sees it next morning</div><div class="step-sub">Dashboard: 14 calls handled, 3 appointments booked, 0 missed, 1 escalated. Transcript + recording playback per call. Zero effort on their side.</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section">After-hours behaviour</div>
+    <div class="flow-step" style="border-bottom:none">
+      <div class="step-num" style="background:var(--bg-pro);color:var(--text-pro)">🌙</div>
+      <div><div class="step-title">8pm — business closes</div><div class="step-sub">Agent still answers. "Hi, we're closed right now. Hours are 9am–8pm. Can I take your name and reason for calling, and schedule a callback for tomorrow morning?" Takes details, books callback slot, sends confirmation SMS. Owner gets WhatsApp at 8am with overnight leads.</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-onboard" style="display:none">
+  <div class="card" style="margin-bottom:10px">
+    <div class="section">Track A — done-for-you (your first 10 clients, you set it up)</div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">1</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Discovery call (30 min)</div><div class="onboard-desc">Ask: how many calls/day? What do callers ask? Existing number? Calendar system? Language preference? Write down their top 10 FAQs.</div></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">2</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">You set it up (Day 2)</div><div class="onboard-desc">Create tenant in Supabase. Write their system prompt. Upload FAQ as PDF → auto-chunked into KB. Set business hours. Configure escalation number.</div>
+      <span class="onboard-chip">~2 hours per client</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">3</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Connect their number</div><div class="onboard-desc">Option A: They dial *21*+91YOURAIRNUMBER# on their phone. Done in 2 min. Option B: SIP trunking via Exotel if they need seamless. You handle the config.</div></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">4</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Live demo (Day 3)</div><div class="onboard-desc">Call the number while they watch. Walk through 3 scenarios: appointment booking, FAQ, escalation. Let them hear the agent say their business name. They're usually impressed.</div></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot" style="background:var(--bg-success);color:var(--text-success)">✓</div></div>
+      <div class="onboard-content"><div class="onboard-title">Handover dashboard access</div><div class="onboard-desc">Show: call log, recordings, how to update KB, how to change hours. Set up their weekly email report. Charge: ₹2,000 setup fee + ₹4,999/mo.</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section">Track B — self-serve (your SaaS product, 10 min to live)</div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">1</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Sign up + pay</div><div class="onboard-desc">Email + password → choose plan → Razorpay checkout. Tenant row created automatically in Supabase. Webhook triggers tenant provisioning.</div><span class="onboard-chip">2 min</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">2</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Business profile</div><div class="onboard-desc">Name, type (clinic / restaurant / coaching), hours, city, language (Hindi / English / Both). Agent name ("Priya", "Arjun"). These populate the system prompt automatically.</div><span class="onboard-chip">2 min</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">3</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Upload knowledge base</div><div class="onboard-desc">Drag-drop PDF / paste FAQ text → "47 questions learned". Backend chunks, embeds, stores in pgvector. Agent can now answer their specific questions.</div><span class="onboard-chip">3 min</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">4</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Connect phone number</div><div class="onboard-desc">Option A: "Give me a new number" → Exotel API provisions +91-XXXXXXXXXX instantly. Option B: "I have my own number" → dashboard shows exactly what to dial (*21*...) with a 30-second video.</div><span class="onboard-chip">2 min</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot">5</div><div class="dot-line"></div></div>
+      <div class="onboard-content"><div class="onboard-title">Test call</div><div class="onboard-desc">"Call this number right now to hear your agent." They call, it works, they're impressed. Button: "My agent sounds good — Go Live ✅"</div><span class="onboard-chip">1 min</span></div>
+    </div>
+    <div class="onboard-step">
+      <div class="onboard-dot"><div class="dot" style="background:var(--bg-success);color:var(--text-success)">✓</div></div>
+      <div class="onboard-content"><div class="onboard-title">Live — taking real calls</div><div class="onboard-desc">Total time: under 10 minutes. Business gets confirmation email with dashboard link and first-week tips.</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-flags" style="display:none">
+  <div class="card">
+    <div class="section">Previously generated artifacts — what to keep, what to skip</div>
+    <div class="flag-row">
+      <div class="flag flag-skip">SKIP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">All JSX artifacts (interactive dashboards)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">voice-agent-blueprint.jsx, all-questions-answered.jsx, vapi-vs-livekit-cost.jsx, real-pricing-table.jsx, four-stack-comparison.jsx — these are visualization tools for planning, not code to build with.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-skip">SKIP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">Vapi-specific code and config</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Any code referencing vapi.ai API, Vapi sub-accounts, or Vapi webhooks. We're on Pipecat now. Different orchestration model entirely.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">Database schema (001_schema.sql)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Tables: tenants, knowledge_chunks, calls, contacts, appointments, usage_logs. Copy exactly as written. Valid for Pipecat too — orchestrator doesn't affect DB design.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">RLS policies (002_rls.sql)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Row Level Security per tenant on all tables. Critical for multi-tenancy. Use exactly as written.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">Tool definitions schema (tools.py)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">book_appointment, send_sms, send_email, escalate_to_human, lookup_contact — function signatures are valid. Implementation bodies need to be filled in (Cal.com API, MSG91, etc.)</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">System prompt template</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">The agent persona + instructions block from blueprint. Adapt to Pipecat's prompt_builder.py. The structure (role + KB context + instructions + tool list) is correct.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">Post-call pipeline (post_call.py)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">handle_call_end() logic: download → R2 upload → transcribe → summarize → save → email. This is backend/FastAPI code, not Pipecat-specific. Works as-is.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-ref">REFERENCE</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">RAG pipeline design (rag.py)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">The chunking → embed → store → retrieve flow is correct. But embedding model needs to be specified: use text-embedding-3-small (OpenAI) or nomic-embed-text (free, via Ollama).</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-ref">REFERENCE</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">LiveKit agent.py (from memory)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Was written for LiveKit. Don't use directly. Use as reference for the agent logic structure (VAD, turn detection, tool call handling) — port to Pipecat's Pipeline model.</div></div>
+    </div>
+    <div class="flag-row">
+      <div class="flag flag-keep">KEEP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">Billing logic (billing.py) + Razorpay webhook</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Subscription plans, usage metering, overage at ₹15/min. Completely backend — not affected by Pipecat vs LiveKit. Keep as designed.</div></div>
+    </div>
+    <div class="flag-row" style="border-bottom:none">
+      <div class="flag flag-skip">SKIP</div>
+      <div><div style="font-size:12px;font-weight:500;color:var(--text-primary)">telephony.py (LiveKit SIP bridge)</div><div style="font-size:11px;color:var(--text-secondary);margin-top:2px">Was written for LiveKit's WebRTC SIP bridge. Pipecat uses Daily.co transport or direct audio transport. Rewrite this file for Pipecat's transport layer.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function show(id,btn){
+  ['pipeline','customer','onboard','flags'].forEach(t=>document.getElementById('tab-'+t).style.display=t===id?'':'none');
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+}
+</script>
