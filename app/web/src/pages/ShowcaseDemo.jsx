@@ -13,6 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Logo } from '../components/ui.jsx';
+import { speakAudition, stopAudition } from '../lib/voiceSynthesis.js';
 
 // 100% static showcase scenarios — zero backend API requests, zero AI/PSTN token spend.
 const SCENARIOS = {
@@ -122,53 +123,56 @@ export default function ShowcaseDemo() {
 
   const stopPlayback = () => {
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clearTimeout(timerRef.current);
       timerRef.current = null;
     }
     setPlaying(false);
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      /* ignore browser speechSynthesis errors */
-    }
+    stopAudition();
   };
 
-  useEffect(() => () => stopPlayback(), []);
-
-  const speakLine = (text) => {
-    if (!speechEnabled) return;
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'en-IN';
-        u.rate = 1.02;
-        window.speechSynthesis.speak(u);
-      }
-    } catch {
-      /* static visual playback continues if SpeechSynthesis is absent */
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
     }
-  };
+    return () => stopPlayback();
+  }, []);
 
   const startPlayback = (targetScenario = scenario) => {
     stopPlayback();
     setPlaying(true);
-    setVisibleCount(1);
-    if (targetScenario.turns[0]?.speak) speakLine(targetScenario.turns[0].text);
 
-    let idx = 1;
-    timerRef.current = setInterval(() => {
+    const playTurn = (idx) => {
       if (idx >= targetScenario.turns.length) {
         stopPlayback();
         return;
       }
       const turn = targetScenario.turns[idx];
       setVisibleCount(idx + 1);
-      if (turn?.speak) speakLine(turn.text);
-      idx += 1;
-    }, 2200);
+
+      const next = () => {
+        timerRef.current = setTimeout(() => playTurn(idx + 1), 650);
+      };
+
+      if (turn?.speak && speechEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        let done = false;
+        const finishTurn = () => {
+          if (done) return;
+          done = true;
+          next();
+        };
+        speakAudition({
+          voiceId: 'sarvam_bulbul_v2',
+          text: turn.text,
+          speechPace: 0.98,
+          onEnd: finishTurn,
+          onError: finishTurn,
+        });
+      } else {
+        timerRef.current = setTimeout(() => playTurn(idx + 1), 1800);
+      }
+    };
+
+    playTurn(0);
   };
 
   const selectScenario = (id) => {

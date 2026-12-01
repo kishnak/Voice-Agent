@@ -31,6 +31,7 @@ import {
 import { Logo } from '../components/ui.jsx';
 import VoiceOrb from '../components/ui/VoiceOrb.jsx';
 import AudioVisualizer from '../components/ui/AudioVisualizer.jsx';
+import { speakAudition, stopAudition } from '../lib/voiceSynthesis.js';
 
 // Industry Verticals Data
 const VERTICALS = [
@@ -316,11 +317,12 @@ export default function Landing() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
     return () => {
       clearDemoTimers();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAudition();
     };
   }, []);
 
@@ -355,31 +357,45 @@ export default function Landing() {
     } else {
       setDemoState('speaking');
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(turn.text);
-        utterance.lang = 'en-IN';
-        utterance.rate = 1.02;
         let finished = false;
+        let fallbackId = null;
         const startedAt = Date.now();
+        const maxWaitMs = Math.max(15000, turn.text.length * 140);
+
         const advance = () => {
           if (finished) return;
           finished = true;
-          const elapsed = Date.now() - startedAt;
-          const waitBeforeDone = Math.max(0, 1500 - elapsed);
-          scheduleDemoTimeout(() => {
-            setDemoState('idle');
-            if (step + 1 < DEMO_TURNS.length) {
-              scheduleDemoTimeout(() => runDemoTurn(step + 1), 900);
-            } else {
-              setWhatsappSent(true);
-            }
-          }, waitBeforeDone);
+          if (fallbackId) clearTimeout(fallbackId);
+          setDemoState('idle');
+          if (step + 1 < DEMO_TURNS.length) {
+            scheduleDemoTimeout(() => runDemoTurn(step + 1), 750);
+          } else {
+            setWhatsappSent(true);
+          }
         };
-        utterance.onend = advance;
-        utterance.onerror = advance;
-        window.speechSynthesis.speak(utterance);
-        // Fallback timeout in case headless or muted browser does not trigger onend
-        scheduleDemoTimeout(advance, 4200);
+
+        // Poll so long paragraphs are never cut off mid-sentence, while muted/headless browsers still advance
+        const scheduleWatchdog = () => {
+          fallbackId = setTimeout(() => {
+            if (finished) return;
+            const elapsed = Date.now() - startedAt;
+            if (window.speechSynthesis.speaking && elapsed < maxWaitMs) {
+              scheduleWatchdog();
+            } else {
+              advance();
+            }
+          }, 1500);
+          timersRef.current.push(fallbackId);
+        };
+
+        speakAudition({
+          voiceId: 'azure_neerja',
+          text: turn.text,
+          speechPace: 0.98,
+          onEnd: advance,
+          onError: advance,
+        });
+        scheduleWatchdog();
       } else {
         scheduleDemoTimeout(() => {
           setDemoState('idle');
@@ -388,7 +404,7 @@ export default function Landing() {
           } else {
             setWhatsappSent(true);
           }
-        }, 2000);
+        }, 2500);
       }
     }
   };
