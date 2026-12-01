@@ -180,12 +180,12 @@ async def run_agent(
 
         pipeline = Pipeline([
             transport.input(),
-            DPDPConsentProcessor(),
             stt,
             InboundEmergencyGuardProcessor(),
             context_aggregator.user(),
             llm,
             PostLLMOutputGuardProcessor(),
+            DPDPConsentProcessor(),
             tts,
             transport.output(),
             context_aggregator.assistant(),

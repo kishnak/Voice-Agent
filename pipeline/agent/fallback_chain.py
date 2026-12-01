@@ -73,6 +73,7 @@ def get_tts(lang: str = "en", voice: str | None = None):
                     model=os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
                     voice=os.getenv("SARVAM_TTS_VOICE", "priya"),
                     language="hi-IN",
+                    min_buffer_size=15,
                 ),
             )
         except Exception:
@@ -96,6 +97,7 @@ def get_tts(lang: str = "en", voice: str | None = None):
                     model=os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
                     voice=os.getenv("SARVAM_TTS_VOICE", "priya"),
                     language="en-IN",
+                    min_buffer_size=15,
                 ),
             )
         except Exception:
