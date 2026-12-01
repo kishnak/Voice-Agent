@@ -142,7 +142,7 @@ export default function Auth({ mode }) {
 
           {/* Form */}
           <form onSubmit={submit} className="space-y-4">
-            {!isLogin && (
+            {!isLogin && !isAdmin && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Your Full Name
