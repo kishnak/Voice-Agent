@@ -142,7 +142,7 @@ def get_llm():
             from pipecat.services.groq.llm import GroqLLMService
             return GroqLLMService(
                 api_key=groq_key,
-                settings=GroqLLMService.Settings(model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")),
+                settings=GroqLLMService.Settings(model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")),
             )
         except Exception:
             pass
