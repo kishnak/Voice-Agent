@@ -6,7 +6,7 @@ STT_PRIORITY = {
 }
 
 TTS_PRIORITY = {
-    "en": ["azure_centralindia", "deepgram_aura", "sarvam_bulbul", "elevenlabs", "mock"],
+    "en": ["azure_centralindia", "sarvam_bulbul", "deepgram_aura", "elevenlabs", "mock"],
     "hi": ["sarvam_bulbul", "azure_centralindia", "deepgram_aura", "elevenlabs", "mock"],
 }
 
@@ -78,23 +78,12 @@ def get_tts(lang: str = "en", voice: str | None = None):
         except Exception:
             pass
 
-    # 3. English / General -> Azure centralindia first, then Deepgram Aura, then Sarvam
+    # 3. English / General -> Azure centralindia first, then Sarvam Bulbul (India), then Deepgram Aura
     if azure_key:
         try:
             from pipecat.services.azure.tts import AzureTTSService
             azure_voice = "hi-IN-SwaraNeural" if lang == "hi" else os.getenv("AZURE_SPEECH_VOICE", "en-IN-NeerjaNeural")
             return AzureTTSService(api_key=azure_key, region=azure_region, voice=azure_voice)
-        except Exception:
-            pass
-
-    if deepgram_key:
-        try:
-            from pipecat.services.deepgram.tts import DeepgramTTSService
-            dg_voice = voice if (voice and str(voice).startswith("aura")) else "aura-asteria-en"
-            return DeepgramTTSService(
-                api_key=deepgram_key,
-                settings=DeepgramTTSService.Settings(voice=dg_voice),
-            )
         except Exception:
             pass
 
@@ -108,6 +97,17 @@ def get_tts(lang: str = "en", voice: str | None = None):
                     voice=os.getenv("SARVAM_TTS_VOICE", "priya"),
                     language="en-IN",
                 ),
+            )
+        except Exception:
+            pass
+
+    if deepgram_key:
+        try:
+            from pipecat.services.deepgram.tts import DeepgramTTSService
+            dg_voice = voice if (voice and str(voice).startswith("aura")) else "aura-asteria-en"
+            return DeepgramTTSService(
+                api_key=deepgram_key,
+                settings=DeepgramTTSService.Settings(voice=dg_voice),
             )
         except Exception:
             pass

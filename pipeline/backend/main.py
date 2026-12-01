@@ -296,6 +296,7 @@ class _ReplayWebSocket:
 async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id: str = "", did: str = "", caller: str = "unknown"):
     """VoiceLink inbound media WebSocket endpoint (supports Static Bot & Dynamic Routing)."""
     if not verify_ws_token(websocket, expected_tenant_id=tenant_id or None):
+        print("[vl-ws] Rejected: invalid or missing WS token")
         await websocket.close(code=1008, reason="Unauthorized")
         return
 
@@ -342,10 +343,12 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
         tenant = _lookup_tenant_by_did(resolved_did)
 
     if not tenant:
+        print(f"[vl-ws] Rejected: tenant not resolved for did={resolved_did!r} tenant_id={tenant_id!r}")
         await websocket.close(code=1008, reason="Tenant not resolved for DID")
         return
 
     if not _is_kyc_or_sandbox_allowed(tenant) or _is_quota_exhausted(tenant):
+        print(f"[vl-ws] Rejected: tenant {tenant.get('id')} kyc_status={tenant.get('kyc_status')} sandbox={tenant.get('internal_test_sandbox')} quota_exhausted={_is_quota_exhausted(tenant)}")
         await websocket.close(code=1008, reason="Quota exhausted or KYC required")
         return
 
