@@ -81,12 +81,14 @@ async def run_agent(
         from pipecat.pipeline.task import PipelineParams, PipelineTask
         from pipecat.transports.websocket.fastapi import FastAPIWebsocketTransport, FastAPIWebsocketParams
         from pipecat.audio.vad.silero import SileroVADAnalyzer
+        from pipecat.audio.vad.vad_analyzer import VADParams
         from pipecat.frames.frames import (
             StartFrame,
             TTSSpeakFrame,
             TranscriptionFrame,
             TextFrame,
             LLMFullResponseEndFrame,
+            InterruptionFrame,
         )
         from pipecat.processors.frame_processor import FrameProcessor, FrameDirection
         from pipecat.processors.aggregators.llm_context import LLMContext
@@ -137,6 +139,10 @@ async def run_agent(
 
             async def process_frame(self, frame, direction: FrameDirection):
                 await super().process_frame(frame, direction)
+                if isinstance(frame, InterruptionFrame):
+                    self._buffer.clear()
+                    await self.push_frame(frame, direction)
+                    return
                 if isinstance(frame, TextFrame) and not isinstance(frame, TTSSpeakFrame):
                     self._buffer.append(frame.text)
                     return
@@ -188,7 +194,11 @@ async def run_agent(
         )
         context_aggregator = LLMContextAggregatorPair(
             context,
-            user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()),
+            user_params=LLMUserAggregatorParams(
+                vad_analyzer=SileroVADAnalyzer(
+                    params=VADParams(confidence=0.75, start_secs=0.25, stop_secs=0.5, min_volume=0.65)
+                )
+            ),
         )
 
         serializer = VoiceLinkFrameSerializer() if use_voicelink_serializer else None
@@ -218,7 +228,7 @@ async def run_agent(
             pipeline,
             params=PipelineParams(
                 audio_in_sample_rate=16000,
-                audio_out_sample_rate=24000,
+                audio_out_sample_rate=16000,
             ),
         )
         runner = PipelineRunner()

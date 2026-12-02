@@ -64,6 +64,21 @@ def detect_emergency(text: str) -> bool:
     return any(p.search(s) for p in EMERGENCY_PATTERNS)
 
 
+def _normalize_for_voice(text: str) -> str:
+    """Strip markdown, slashes, and Unicode spaces that cause TTS mispronunciations."""
+    s = text.replace("\u202f", " ").replace("\u00a0", " ")
+    s = s.replace("\u2011", "-").replace("\u2013", "-").replace("\u2014", " ")
+    s = re.sub(r"\*{1,3}|`+", "", s)
+    s = re.sub(r"(?m)^\s*[-•]\s+", "", s)
+    s = re.sub(r"\s*\(?\bYYYY-MM-DD\b\)?", "", s, flags=re.I)
+    s = s.replace("कर सकता/सकती", "कर सकती").replace("सकता/सकती", "सकती")
+    s = re.sub(r"([A-Za-z0-9]+)/([A-Za-z0-9]+)", r"\1 or \2", s)
+    s = re.sub(r"(\d{1,2})\s*:\s*00\s*(AM|PM)\b", r"\1 \2", s, flags=re.I)
+    s = re.sub(r"(\d{1,2})\s*:\s*(\d{2})\s*(AM|PM)\b", r"\1:\2 \3", s, flags=re.I)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def sanitize_assistant_output(text: str) -> tuple[bool, str]:
     """Layer 3 deterministic post-LLM filter executed before TTS."""
     clean = str(text or "").strip()
@@ -72,4 +87,4 @@ def sanitize_assistant_output(text: str) -> tuple[bool, str]:
     for p in FORBIDDEN_OUTPUT_PATTERNS:
         if p.search(clean):
             return True, SAFE_CLINICAL_DEFLECTION
-    return False, clean
+    return False, _normalize_for_voice(clean)

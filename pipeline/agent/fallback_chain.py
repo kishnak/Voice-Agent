@@ -69,11 +69,12 @@ def get_tts(lang: str = "en", voice: str | None = None):
             from pipecat.services.sarvam.tts import SarvamTTSService
             return SarvamTTSService(
                 api_key=sarvam_key,
+                sample_rate=16000,
                 settings=SarvamTTSService.Settings(
                     model=os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
                     voice=os.getenv("SARVAM_TTS_VOICE", "priya"),
                     language="hi-IN",
-                    min_buffer_size=30,
+                    min_buffer_size=50,
                 ),
             )
         except Exception:
@@ -93,11 +94,12 @@ def get_tts(lang: str = "en", voice: str | None = None):
             from pipecat.services.sarvam.tts import SarvamTTSService
             return SarvamTTSService(
                 api_key=sarvam_key,
+                sample_rate=16000,
                 settings=SarvamTTSService.Settings(
                     model=os.getenv("SARVAM_TTS_MODEL", "bulbul:v3"),
                     voice=os.getenv("SARVAM_TTS_VOICE", "priya"),
                     language="en-IN",
-                    min_buffer_size=30,
+                    min_buffer_size=50,
                 ),
             )
         except Exception:
