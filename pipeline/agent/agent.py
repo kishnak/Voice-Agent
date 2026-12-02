@@ -20,6 +20,29 @@ def _consent_text_for_tenant(tenant: dict) -> str:
     return DPDP_CONSENT_PRIVACY if privacy_mode else DPDP_CONSENT_STANDARD
 
 
+def warmup_pipeline():
+    """Pre-import heavy Pipecat, Sarvam, Groq, and Silero VAD modules at server boot."""
+    try:
+        from pipecat.pipeline.pipeline import Pipeline  # noqa: F401
+        from pipecat.pipeline.runner import PipelineRunner  # noqa: F401
+        from pipecat.pipeline.task import PipelineParams, PipelineTask  # noqa: F401
+        from pipecat.transports.websocket.fastapi import FastAPIWebsocketTransport, FastAPIWebsocketParams  # noqa: F401
+        from pipecat.audio.vad.silero import SileroVADAnalyzer
+        from pipecat.processors.aggregators.llm_context import LLMContext  # noqa: F401
+        from pipecat.processors.aggregators.llm_response_universal import (  # noqa: F401
+            LLMContextAggregatorPair,
+            LLMUserAggregatorParams,
+        )
+        from pipecat.services.sarvam.stt import SarvamSTTService  # noqa: F401
+        from pipecat.services.sarvam.tts import SarvamTTSService  # noqa: F401
+        from pipecat.services.groq.llm import GroqLLMService  # noqa: F401
+        from voicelink.integrations.pipecat.serializer import VoiceLinkFrameSerializer  # noqa: F401
+        SileroVADAnalyzer()
+        print("[warmup] Pipecat, Sarvam, Groq, VoiceLink, and Silero VAD pre-loaded")
+    except Exception as e:
+        print(f"[warmup] Non-fatal warmup error: {e}")
+
+
 def _record_dpdp_consent(call_id: str | None, tenant_id: str | None):
     url = os.getenv("SUPABASE_URL", "").strip()
     key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()

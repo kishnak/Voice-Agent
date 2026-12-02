@@ -20,7 +20,7 @@ from backend.rag import retrieve_relevant_chunks
 from backend.post_call import handle_call_end
 from backend.telephony import verify_internal_secret, verify_voicelink_webhook, is_local_mock_mode
 from backend.voicelink import VoiceLinkService
-from agent.agent import run_agent
+from agent.agent import run_agent, warmup_pipeline
 
 load_dotenv()
 
@@ -157,6 +157,11 @@ app.add_middleware(
 )
 
 app.include_router(webhooks_router)
+
+
+@app.on_event("startup")
+async def _startup_warmup():
+    asyncio.create_task(asyncio.to_thread(warmup_pipeline))
 
 
 @app.get("/")
