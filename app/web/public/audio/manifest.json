@@ -1,0 +1,18 @@
+{
+  "generated": true,
+  "updatedAt": "2026-12-03T13:55:00.000Z",
+  "clips": {
+    "demo/dental-turn-0": "/audio/demo/dental-turn-0.mp3",
+    "demo/dental-turn-1": "/audio/demo/dental-turn-1.mp3",
+    "demo/dental-turn-2": "/audio/demo/dental-turn-2.mp3",
+    "demo/dental-turn-3": "/audio/demo/dental-turn-3.mp3",
+    "demo/dental-turn-4": "/audio/demo/dental-turn-4.mp3",
+    "demo/dental-turn-5": "/audio/demo/dental-turn-5.mp3",
+    "demo/salon-turn-0": "/audio/demo/salon-turn-0.mp3",
+    "demo/salon-turn-1": "/audio/demo/salon-turn-1.mp3",
+    "demo/salon-turn-2": "/audio/demo/salon-turn-2.mp3",
+    "demo/salon-turn-3": "/audio/demo/salon-turn-3.mp3",
+    "demo/salon-turn-4": "/audio/demo/salon-turn-4.mp3",
+    "demo/salon-turn-5": "/audio/demo/salon-turn-5.mp3"
+  }
+}
