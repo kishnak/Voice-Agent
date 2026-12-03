@@ -356,56 +356,33 @@ export default function Landing() {
       }, 1400);
     } else {
       setDemoState('speaking');
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        let finished = false;
-        let fallbackId = null;
-        const startedAt = Date.now();
-        const maxWaitMs = Math.max(15000, turn.text.length * 140);
+      let finished = false;
+      const maxWaitMs = Math.max(15000, turn.text.length * 140);
+      const fallbackId = setTimeout(() => {
+        if (!finished) advance();
+      }, maxWaitMs);
+      timersRef.current.push(fallbackId);
 
-        const advance = () => {
-          if (finished) return;
-          finished = true;
-          if (fallbackId) clearTimeout(fallbackId);
-          setDemoState('idle');
-          if (step + 1 < DEMO_TURNS.length) {
-            scheduleDemoTimeout(() => runDemoTurn(step + 1), 750);
-          } else {
-            setWhatsappSent(true);
-          }
-        };
+      const advance = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(fallbackId);
+        setDemoState('idle');
+        if (step + 1 < DEMO_TURNS.length) {
+          scheduleDemoTimeout(() => runDemoTurn(step + 1), 650);
+        } else {
+          setWhatsappSent(true);
+        }
+      };
 
-        // Poll so long paragraphs are never cut off mid-sentence, while muted/headless browsers still advance
-        const scheduleWatchdog = () => {
-          fallbackId = setTimeout(() => {
-            if (finished) return;
-            const elapsed = Date.now() - startedAt;
-            if (window.speechSynthesis.speaking && elapsed < maxWaitMs) {
-              scheduleWatchdog();
-            } else {
-              advance();
-            }
-          }, 1500);
-          timersRef.current.push(fallbackId);
-        };
-
-        speakAudition({
-          voiceId: 'azure_neerja',
-          text: turn.text,
-          speechPace: 0.98,
-          onEnd: advance,
-          onError: advance,
-        });
-        scheduleWatchdog();
-      } else {
-        scheduleDemoTimeout(() => {
-          setDemoState('idle');
-          if (step + 1 < DEMO_TURNS.length) {
-            scheduleDemoTimeout(() => runDemoTurn(step + 1), 1000);
-          } else {
-            setWhatsappSent(true);
-          }
-        }, 2500);
-      }
+      speakAudition({
+        voiceId: 'sarvam_bulbul_v2',
+        staticSampleKey: `landing/turn-${step}`,
+        text: turn.text,
+        speechPace: 0.98,
+        onEnd: advance,
+        onError: advance,
+      });
     }
   };
 
@@ -420,9 +397,7 @@ export default function Landing() {
 
   const resetInteractiveDemo = () => {
     clearDemoTimers();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopAudition();
     setDemoActive(false);
     setDemoStep(0);
     setDemoState('idle');

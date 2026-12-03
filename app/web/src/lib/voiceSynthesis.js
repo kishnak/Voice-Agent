@@ -253,10 +253,19 @@ export async function loadAudioManifest(forceRefresh = false) {
   return manifestCachePromise;
 }
 
-export async function resolveStaticClipUrl(key) {
-  if (!key) return null;
+const KNOWN_STATIC_SAMPLE_BY_TEXT = new Map([
+  [normalizeForSpeech('Hi, I would like to book a dental checkup with Dr. Meera tomorrow.'), 'landing/turn-0'],
+  [normalizeForSpeech('Hello! I would be happy to help. Dr. Meera has slots available tomorrow at 11:30 AM and 5:00 PM. Which one works better for you?'), 'landing/turn-1'],
+  [normalizeForSpeech('5:00 PM works great. Can you confirm the consultation charges?'), 'landing/turn-2'],
+  [normalizeForSpeech('The consultation is ₹500. I have locked your slot for tomorrow at 5:00 PM and sent the confirmation ticket to your WhatsApp. See you tomorrow!'), 'landing/turn-3'],
+  [normalizeForSpeech('The consultation is ₹500. I have locked your slot for tomorrow at 5:00 PM via Cal.com and sent your confirmation. See you tomorrow!'), 'landing/turn-3'],
+]);
+
+export async function resolveStaticClipUrl(key, fallbackText = '') {
   const manifest = await loadAudioManifest();
-  const url = manifest?.clips?.[key];
+  const lookupKey = key || (fallbackText ? KNOWN_STATIC_SAMPLE_BY_TEXT.get(normalizeForSpeech(fallbackText)) : null);
+  if (!lookupKey) return null;
+  const url = manifest?.clips?.[lookupKey];
   return typeof url === 'string' && url.length > 0 ? url : null;
 }
 
@@ -882,8 +891,8 @@ export async function playAudioSource({
 
   // 2. Static clip URL (direct tts.staticUrl, explicit audioUrl, or /audio/manifest.json)
   let resolvedUrl = tts?.staticUrl || audioUrl || null;
-  if (!resolvedUrl && staticSampleKey) {
-    resolvedUrl = await resolveStaticClipUrl(staticSampleKey);
+  if (!resolvedUrl) {
+    resolvedUrl = await resolveStaticClipUrl(staticSampleKey, tts?.text || text);
   }
   if (!isCurrent(session)) return { ok: false, mode: 'aborted' };
 
