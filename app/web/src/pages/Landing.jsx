@@ -1312,16 +1312,16 @@ export default function Landing() {
               <div className="font-mono text-[10px] uppercase tracking-wider text-slate-900 font-bold">Compare</div>
               <ul className="space-y-1.5 font-medium text-[11px]">
                 <li><Link to="/compare/myoperator" className={`text-blue-700 font-bold hover:underline rounded ${FOCUS_RING}`}>KishnaxAI vs MyOperator</Link></li>
-                <li><Link to="/compare/exotel?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Exotel</Link></li>
-                <li><Link to="/compare/wati?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Wati</Link></li>
-                <li><Link to="/compare/gallabox?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Gallabox</Link></li>
-                <li><Link to="/compare/knowlarity?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Knowlarity</Link></li>
-                <li><Link to="/compare/interakt?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Interakt</Link></li>
-                <li><Link to="/compare/tata-tele?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Tata Tele</Link></li>
-                <li><Link to="/compare/phone-com?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Phone.com</Link></li>
-                <li><Link to="/compare/ozonetel?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Ozonetel</Link></li>
-                <li><Link to="/compare/grasshopper?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs Grasshopper</Link></li>
-                <li><Link to="/compare/elevenlabs?mode=myoperator" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>MyOperator vs ElevenLabs</Link></li>
+                <li><Link to="/compare/exotel" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Exotel</Link></li>
+                <li><Link to="/compare/wati" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Wati</Link></li>
+                <li><Link to="/compare/gallabox" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Gallabox</Link></li>
+                <li><Link to="/compare/knowlarity" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Knowlarity</Link></li>
+                <li><Link to="/compare/interakt" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Interakt</Link></li>
+                <li><Link to="/compare/tata-tele" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Tata Tele</Link></li>
+                <li><Link to="/compare/phone-com" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Phone.com</Link></li>
+                <li><Link to="/compare/ozonetel" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Ozonetel</Link></li>
+                <li><Link to="/compare/grasshopper" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs Grasshopper</Link></li>
+                <li><Link to="/compare/elevenlabs" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>KishnaxAI vs ElevenLabs</Link></li>
               </ul>
             </div>
 
