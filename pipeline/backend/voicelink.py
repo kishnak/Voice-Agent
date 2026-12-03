@@ -3,6 +3,25 @@ import httpx
 
 DEFAULT_VOICELINK_BASE_URL = "https://app.voicelink.co.in/api"
 
+_AUDIO_FORMAT_ALIASES = {
+    "alaw": "alaw",
+    "ulaw": "ulaw",
+    "l16": "l16",
+    "pcm_8k": "l16",
+    "l16_16k": "l16_16k",
+    "pcm_16k": "l16_16k",
+}
+
+
+def resolve_voicelink_audio_format(fmt: str | None = None) -> str:
+    raw = str(fmt if fmt is not None else os.getenv("VOICELINK_AUDIO_FORMAT", "alaw")).strip().lower()
+    return _AUDIO_FORMAT_ALIASES.get(raw, "alaw")
+
+
+def resolve_voicelink_noise_cancel() -> int:
+    raw = os.getenv("VOICELINK_NOISE_CANCEL", "1").strip().lower()
+    return 0 if raw in ("0", "false", "no", "off") else 1
+
 
 class VoiceLinkService:
     """Reseller & Pipecat provisioning client for VoiceLink (Strictly Inbound Only)."""
@@ -45,19 +64,24 @@ class VoiceLinkService:
         websocket_url: str,
         webhook_url: str,
         client_id: int | str | None = None,
+        audio_format: str | None = None,
+        noise_cancel: int | None = None,
     ) -> dict:
         """
         Register VoiceLink Static WebSocket Bot with mandatory safety guards:
           - websocket_api = 0 (OFF — if 1, VoiceLink drops <1s with cause code 32)
-          - audio_format = "alaw" (8 kHz G.711 A-law)
+          - audio_format = "alaw" by default (supports pcm_16k / l16_16k / pcm_8k via VOICELINK_AUDIO_FORMAT)
+          - noise_cancel = 1 by default (configurable via VOICELINK_NOISE_CANCEL)
         """
+        resolved_fmt = resolve_voicelink_audio_format(audio_format)
+        resolved_nc = int(noise_cancel) if noise_cancel is not None else resolve_voicelink_noise_cancel()
         payload = {
             "bot_name": bot_name,
             "websocket_url": websocket_url,
             "webhook_url": webhook_url,
-            "audio_format": "alaw",
+            "audio_format": resolved_fmt,
             "websocket_api": 0,
-            "noise_cancel": 0,
+            "noise_cancel": 1 if resolved_nc else 0,
             "status": 1,
         }
         if client_id is not None:

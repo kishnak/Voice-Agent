@@ -18,6 +18,7 @@ import appointmentRoutes from './routes/appointments.js';
 import billingRoutes, { razorpayWebhookHandler } from './routes/billing.js';
 import adminRoutes from './routes/admin.js';
 import telephonyRoutes from './routes/telephony.js';
+import ttsRoutes from './routes/tts.js';
 import { startWatchdog, getTelephonyHealth, runWatchdogCheck } from './services/watchdog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +69,7 @@ export async function createApp() {
   app.use('/api/billing', billingRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/telephony', telephonyRoutes);
+  app.use('/api/tts', ttsRoutes);
 
   // Serve the built frontend in production (single-service deploy), or JSON status on API-only hosts (Render).
   const dist = path.join(__dirname, '..', 'web', 'dist');

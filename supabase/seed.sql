@@ -71,7 +71,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM knowledge_chunks WHERE tenant_id = v_tenant_id) THEN
     INSERT INTO knowledge_chunks (tenant_id, content, source_file) VALUES
       (v_tenant_id, 'Apollo Dental Clinic offers dental cleaning (Rs. 1,200), root canal treatment (from Rs. 3,500), laser teeth whitening (Rs. 4,500), and braces/aligners consultation (Rs. 500).', 'pricing-list.txt'),
-      (v_tenant_id, 'Clinic is open Monday to Saturday from 9 AM to 8 PM. Sunday closed. Same-day emergency desk assistance available before 2 PM.', 'hours.txt'),
+      (v_tenant_id, 'Clinic is open Monday to Saturday from 9 AM to 8 PM. Sunday closed. Same-day emergency desk operates 9 AM to 2 PM IST; outside hours our AI schedules priority next-day slots.', 'hours.txt'),
       (v_tenant_id, 'Lead Dentist is Dr. Arun Sharma (BDS, MDS). Appointments can be booked in 30-minute slots.', 'doctors.txt');
   END IF;
 END $$;

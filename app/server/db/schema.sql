@@ -38,7 +38,7 @@ create table if not exists tenants (
   hours                    text,
   business_hours           text,
   agent_name               text default 'Riya',
-  voice                    text default 'sarvam_bulbul_v2',
+  voice                    text default 'sarvam_bulbul_v2', -- canonical UI preset (maps server-side to Sarvam bulbul:v3 / priya)
   primary_language         text default 'English',
   secondary_language       text default 'Hindi',
   greeting                 text,
@@ -56,7 +56,7 @@ create table if not exists tenants (
   overage_enabled          boolean not null default true,
   call_recording           integer not null default 1,        -- 1=standard, 0=privacy transcript-only
   recording_retention_days integer not null default 90,
-  speech_pace              text default 'normal',
+  speech_pace              text default '1.0',              -- numeric [0.5-2.0] or 'slow'|'normal'|'fast'
   interruption_sensitivity text default 'medium',
   multilingual_mode        text default 'auto',
   hindi_model              text,

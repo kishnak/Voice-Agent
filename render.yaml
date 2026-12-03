@@ -34,18 +34,24 @@ services:
         value: https://app.voicelink.co.in/api
       - key: VOICELINK_DEFAULT_DID
         value: "919429493007"
+      - key: VOICELINK_AUDIO_FORMAT
+        value: alaw
+      - key: VOICELINK_NOISE_CANCEL
+        value: "1"
       - key: SARVAM_STT_MODEL
         value: saaras:v3
       - key: SARVAM_LLM_MODEL
-        value: sarvam-m
+        value: sarvam-105b
       - key: SARVAM_TTS_MODEL
         value: bulbul:v3
       - key: SARVAM_TTS_VOICE
         value: priya
       - key: GROQ_MODEL
-        value: openai/gpt-oss-20b
+        value: llama-3.3-70b-versatile
       - key: AZURE_SPEECH_REGION
         value: centralindia
+      - key: AZURE_SPEECH_VOICE
+        value: en-IN-NeerjaNeural
       - key: AWS_REGION
         value: ap-south-1
       - key: AWS_S3_BUCKET
@@ -119,15 +125,15 @@ services:
       - key: ADMIN_ALERT_EMAIL
         value: kishna@kishnaxai.in
       - key: SARVAM_STT_MODEL
-        value: saaras:v2
+        value: saaras:v3
       - key: SARVAM_LLM_MODEL
-        value: sarvam-m
+        value: sarvam-105b
       - key: SARVAM_TTS_MODEL
         value: bulbul:v3
       - key: SARVAM_TTS_VOICE
         value: priya
       - key: GROQ_MODEL
-        value: openai/gpt-oss-20b
+        value: llama-3.3-70b-versatile
       - key: AZURE_SPEECH_REGION
         value: centralindia
       - key: AWS_REGION

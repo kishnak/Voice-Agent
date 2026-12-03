@@ -19,8 +19,50 @@ from backend.retention import purge_expired_recordings
 from backend.rag import retrieve_relevant_chunks
 from backend.post_call import handle_call_end
 from backend.telephony import verify_internal_secret, verify_voicelink_webhook, is_local_mock_mode
-from backend.voicelink import VoiceLinkService
+from backend.voicelink import VoiceLinkService, resolve_voicelink_audio_format, resolve_voicelink_noise_cancel
 from agent.agent import run_agent, warmup_pipeline
+
+_KB_SNAPSHOT_QUERY = (
+    "services pricing fees treatments consultations timings hours doctors "
+    "address location emergency desk appointment booking policy"
+)
+
+
+async def _load_tenant_kb_context(tenant_id: str) -> str:
+    return await retrieve_relevant_chunks(tenant_id=tenant_id, query=_KB_SNAPSHOT_QUERY, top_k=12)
+
+
+def _extract_voicelink_start_fields(payload: dict) -> dict[str, str]:
+    """Extract did, caller, call_sid, and tenant_id across VoiceLink start payload variations."""
+    st = payload.get("start") if isinstance(payload.get("start"), dict) else {}
+    cp = st.get("custom_parameters") if isinstance(st.get("custom_parameters"), dict) else {}
+    if not cp and isinstance(payload.get("custom_parameters"), dict):
+        cp = payload.get("custom_parameters") or {}
+
+    def _first_clean(*vals) -> str:
+        for v in vals:
+            s = str(v or "").strip()
+            if s and s.lower() not in ("unknown", "none", "null", "n/a"):
+                return s
+        return ""
+
+    return {
+        "did": _first_clean(
+            st.get("to"), st.get("toNumber"), st.get("callerId"), st.get("did"),
+            payload.get("to"), payload.get("toNumber"), cp.get("did"), cp.get("to"),
+        ),
+        "caller": _first_clean(
+            st.get("from"), st.get("fromNumber"), st.get("customerNumber"), st.get("caller"),
+            payload.get("from"), payload.get("fromNumber"), payload.get("customerNumber"),
+            cp.get("caller"), cp.get("from"),
+        ),
+        "call_sid": _first_clean(
+            st.get("call_sid"), st.get("callSid"), payload.get("call_sid"), payload.get("callSid"),
+        ),
+        "tenant_id": _first_clean(
+            cp.get("tenant_id"), st.get("tenant_id"), payload.get("tenant_id"),
+        ),
+    }
 
 load_dotenv()
 
@@ -178,6 +220,8 @@ def health():
         "azure_speech_configured": bool(os.getenv("AZURE_SPEECH_KEY")),
         "deepgram_configured": bool(os.getenv("DEEPGRAM_API_KEY")),
         "groq_configured": bool(os.getenv("GROQ_API_KEY")),
+        "voicelink_audio_format": resolve_voicelink_audio_format(),
+        "voicelink_noise_cancel": resolve_voicelink_noise_cancel(),
     }
 
 
@@ -191,9 +235,9 @@ async def voicelink_inbound_call(request: Request):
         raise HTTPException(status_code=403, detail="Unauthorized VoiceLink webhook")
 
     body = await request.json()
-    did = body.get("callerId") or body.get("toNumber") or ""
-    caller_number = body.get("customerNumber") or body.get("fromNumber") or "unknown"
-    call_id = body.get("callId") or ""
+    did = body.get("callerId") or body.get("toNumber") or body.get("to") or ""
+    caller_number = body.get("customerNumber") or body.get("fromNumber") or body.get("from") or body.get("caller") or "unknown"
+    call_id = body.get("callId") or body.get("call_id") or ""
 
     tenant = _lookup_tenant_by_did(did)
     if not tenant or not tenant.get("is_live"):
@@ -248,8 +292,8 @@ async def voicelink_call_status(request: Request):
 
     body = await request.json()
     call_id = body.get("callId") or body.get("call_id") or ""
-    did = body.get("callerId") or body.get("toNumber") or ""
-    caller_number = body.get("customerNumber") or body.get("fromNumber") or "unknown"
+    did = body.get("callerId") or body.get("toNumber") or body.get("to") or ""
+    caller_number = body.get("customerNumber") or body.get("fromNumber") or body.get("from") or body.get("caller") or "unknown"
     duration_sec = int(body.get("durationSeconds") or body.get("duration") or 0)
     recording_url = body.get("recordingUrl") or body.get("recording_url")
 
@@ -310,11 +354,12 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
     # In Static Bot mode VoiceLink sends caller/to numbers inside the WebSocket `start` frame
     # right after handshake. Peek up to 2 frames cleanly and replay them to Pipecat unchanged.
     buffered_msgs: list[dict] = []
+    resolved_tenant_id = tenant_id
     resolved_did = did or os.getenv("VOICELINK_DEFAULT_DID", "").strip()
     resolved_caller = caller or "unknown"
     resolved_vl_call_id = call_id or ""
 
-    if not tenant_id or not resolved_did or resolved_caller in ("", "unknown"):
+    if not resolved_tenant_id or not resolved_did or resolved_caller in ("", "unknown"):
         for _ in range(2):
             try:
                 msg = await asyncio.wait_for(websocket.receive(), timeout=1.5)
@@ -326,13 +371,15 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
                     continue
                 payload = json.loads(raw_text)
                 if payload.get("event") == "start":
-                    st = payload.get("start") if isinstance(payload.get("start"), dict) else {}
-                    if st.get("to") and not did:
-                        resolved_did = str(st.get("to"))
-                    if st.get("from") and resolved_caller in ("", "unknown"):
-                        resolved_caller = str(st.get("from"))
-                    if (st.get("call_sid") or st.get("callSid")) and not resolved_vl_call_id:
-                        resolved_vl_call_id = str(st.get("call_sid") or st.get("callSid"))
+                    extracted = _extract_voicelink_start_fields(payload)
+                    if extracted["did"] and not did:
+                        resolved_did = extracted["did"]
+                    if extracted["caller"] and resolved_caller in ("", "unknown"):
+                        resolved_caller = extracted["caller"]
+                    if extracted["call_sid"] and not resolved_vl_call_id:
+                        resolved_vl_call_id = extracted["call_sid"]
+                    if extracted["tenant_id"] and not resolved_tenant_id:
+                        resolved_tenant_id = extracted["tenant_id"]
                     break
             except (asyncio.TimeoutError, ValueError, TypeError):
                 break
@@ -340,15 +387,15 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
                 break
 
     # If client disconnected immediately (e.g., VoiceLink reachability probe) with no `start` frame
-    if buffered_msgs and buffered_msgs[-1].get("type") == "websocket.disconnect" and not resolved_did and not tenant_id:
+    if buffered_msgs and buffered_msgs[-1].get("type") == "websocket.disconnect" and not resolved_did and not resolved_tenant_id:
         return
 
-    tenant = _lookup_tenant_by_id(tenant_id) if tenant_id else None
+    tenant = _lookup_tenant_by_id(resolved_tenant_id) if resolved_tenant_id else None
     if not tenant and resolved_did:
         tenant = _lookup_tenant_by_did(resolved_did)
 
     if not tenant:
-        print(f"[vl-ws] Rejected: tenant not resolved for did={resolved_did!r} tenant_id={tenant_id!r}")
+        print(f"[vl-ws] Rejected: tenant not resolved for did={resolved_did!r} tenant_id={resolved_tenant_id!r}")
         await websocket.close(code=1008, reason="Tenant not resolved for DID")
         return
 
@@ -377,7 +424,7 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
                 print(f"[vl-ws] Failed to create static call row: {e}")
 
     ws_for_pipeline = _ReplayWebSocket(websocket, buffered_msgs) if buffered_msgs else websocket
-    kb_context = await retrieve_relevant_chunks(tenant_id=tenant["id"], query="services pricing hours")
+    kb_context = await _load_tenant_kb_context(tenant["id"])
     try:
         await run_agent(
             websocket=ws_for_pipeline,
@@ -417,7 +464,7 @@ async def call_websocket(websocket: WebSocket, tenant_id: str, caller: str = "un
         return
 
     await websocket.accept()
-    kb_context = await retrieve_relevant_chunks(tenant_id=tenant["id"], query="services pricing hours")
+    kb_context = await _load_tenant_kb_context(tenant["id"])
 
     try:
         await run_agent(websocket=websocket, tenant=tenant, caller_number=caller, kb_context=kb_context)

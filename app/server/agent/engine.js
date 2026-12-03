@@ -10,7 +10,7 @@
 import { db } from '../db/store.js';
 import { retrieve } from '../services/rag.js';
 import { chat } from '../services/llm.js';
-import { synthesize } from '../services/tts.js';
+import { synthesize, parseSpeechPace, combineMp3Segments } from '../services/tts.js';
 import { sendEmail } from '../services/integrations/resend.js';
 import { sendWhatsApp } from '../services/integrations/msg91.js';
 import { archiveRemoteRecording } from '../services/integrations/r2.js';
@@ -46,15 +46,21 @@ async function persist(tenantId, callId, role, content, toolName) {
 }
 const mapRole = (r) => (r === 'user' ? 'caller' : r === 'assistant' ? 'assistant' : r === 'tool' ? 'tool' : r);
 
-/** Begin a call. Returns { call, reply, tts, deflected }. */
+/** Begin a call. Returns { call, reply, tts, voice, language, latencyMs, provider, deflected }. */
 export async function startCall(tenant, { callerNumber, callerName, externalCallId } = {}) {
+  const turnStart = Date.now();
   if (isQuotaExhausted(tenant)) {
+    const reply = quotaDeflectionMessage(tenant);
     return {
       call: null,
       deflected: true,
       reason: 'QUOTA_EXHAUSTED',
-      reply: quotaDeflectionMessage(tenant),
-      tts: { mode: 'browser', provider: 'quota-deflect', text: quotaDeflectionMessage(tenant) },
+      reply,
+      voice: tenant?.voice,
+      language: tenant?.primary_language || 'English',
+      latencyMs: Math.max(1, Date.now() - turnStart),
+      provider: 'quota-guard',
+      tts: { mode: 'browser', provider: 'quota-deflect', text: reply, voice: tenant?.voice, language: tenant?.primary_language || 'en-IN' },
     };
   }
 
@@ -82,18 +88,63 @@ export async function startCall(tenant, { callerNumber, callerName, externalCall
   convos.set(call.id, [{ role: 'assistant', content: greeting }]);
   await persist(tenant.id, call.id, 'assistant', greeting);
 
-  const tts = await synthesize(greeting, { voice: tenant.voice, language: tenant.primary_language });
-  return { call, reply: greeting, tts, deflected: false };
+  const speechPace = parseSpeechPace(tenant.speech_pace);
+  const dpdpVoice = tenant.hindi_model || (String(tenant.voice || '').includes('sarvam') ? tenant.voice : 'sarvam_bulbul_v2');
+  const [dpdpTts, greetingTts] = await Promise.all([
+    synthesize(dpdpNotice, { voice: dpdpVoice, language: 'hi-IN', speechPace }),
+    synthesize(baseGreeting, { voice: tenant.voice, language: tenant.primary_language, speechPace }),
+  ]);
+
+  const ttsLatencyMs = Math.max(1, Date.now() - turnStart);
+  let tts = combineMp3Segments([dpdpTts, greetingTts]);
+  if (tts) {
+    tts = { ...tts, latencyMs: ttsLatencyMs };
+  } else if (dpdpTts.mode === 'audio' || greetingTts.mode === 'audio') {
+    const primaryAudio = greetingTts.mode === 'audio' ? greetingTts : dpdpTts;
+    tts = {
+      ...primaryAudio,
+      text: `${dpdpTts.text} ${greetingTts.text}`.trim(),
+      segments: [dpdpTts, greetingTts],
+      latencyMs: ttsLatencyMs,
+    };
+  } else {
+    tts = {
+      mode: 'browser',
+      provider: greetingTts.provider || 'mock',
+      text: `${dpdpTts.text} ${greetingTts.text}`.trim() || greeting,
+      voice: greetingTts.voice || tenant.voice,
+      language: greetingTts.language || 'en-IN',
+      pace: speechPace,
+      latencyMs: ttsLatencyMs,
+    };
+  }
+
+  return {
+    call,
+    reply: greeting,
+    tts,
+    voice: tenant.voice,
+    language: tenant.primary_language || 'English',
+    latencyMs: ttsLatencyMs,
+    provider: tts.provider,
+    deflected: false,
+  };
 }
 
 /** Handle one caller turn. `input` is { text } (browser/typed) or { url|buffer } (audio). */
 export async function handleTurn(tenant, call, callerText) {
+  const turnStart = Date.now();
+  const speechPace = parseSpeechPace(tenant.speech_pace);
+
   if (isQuotaExhausted(tenant)) {
     const reply = quotaDeflectionMessage(tenant);
     return {
       reply,
       deflected: true,
       reason: 'QUOTA_EXHAUSTED',
+      voice: tenant?.voice,
+      language: tenant?.primary_language || 'English',
+      latencyMs: Math.max(1, Date.now() - turnStart),
       tts: { mode: 'browser', provider: 'quota-deflect', text: reply },
       toolsUsed: [],
       kbUsed: [],
@@ -111,13 +162,21 @@ export async function handleTurn(tenant, call, callerText) {
     history.push({ role: 'assistant', content: EMERGENCY_REPLY });
     await persist(tenant.id, call.id, 'assistant', EMERGENCY_REPLY);
     convos.set(call.id, history);
-    const tts = await synthesize(EMERGENCY_REPLY, { voice: tenant.voice, language: tenant.primary_language });
+    const ttsStart = Date.now();
+    const tts = await synthesize(EMERGENCY_REPLY, {
+      voice: tenant.voice,
+      language: tenant.primary_language,
+      speechPace,
+    });
+    const latencyMs = Math.max(1, Date.now() - turnStart);
+    tts.latencyMs = Math.max(1, Date.now() - ttsStart);
     return {
       reply: EMERGENCY_REPLY,
       tts,
       emergency: true,
       language: tenant.primary_language || 'English',
       voice: tenant.voice,
+      latencyMs,
       toolsUsed: [{ name: 'escalate_to_human', args: { reason: 'Emergency symptoms reported' }, result: escResult }],
       kbUsed: [],
       provider: 'guardrail-emergency',
@@ -187,7 +246,7 @@ export async function handleTurn(tenant, call, callerText) {
 
   const mode = tenant.multilingual_mode || 'auto_mirror';
 
-  if (mode === 'auto_mirror') {
+  if (mode === 'auto_mirror' || mode === 'auto') {
     // As per Customer: Mirror customer's spoken language
     if (langDetected === 'hindi' || langDetected === 'hinglish') {
       activeLang = 'Hindi';
@@ -198,7 +257,7 @@ export async function handleTurn(tenant, call, callerText) {
       activeVoice = tenant.english_model || tenant.voice || 'aura-asteria-en';
     } else {
       activeLang = langDetected.charAt(0).toUpperCase() + langDetected.slice(1);
-      activeVoice = tenant.regional_model || 'sarvam_bulbul_v2';
+      activeVoice = tenant.regional_model || 'sarvam_indic';
     }
   } else if (mode === 'bilingual_hinglish') {
     // Natural Indian bilingual blend
@@ -210,12 +269,16 @@ export async function handleTurn(tenant, call, callerText) {
     activeVoice = tenant.voice;
   }
 
-  const tts = await synthesize(reply, { voice: activeVoice, language: activeLang });
+  const ttsStart = Date.now();
+  const tts = await synthesize(reply, { voice: activeVoice, language: activeLang, speechPace });
+  const latencyMs = Math.max(1, Date.now() - turnStart);
+  tts.latencyMs = Math.max(1, Date.now() - ttsStart);
   return {
     reply,
     tts,
     language: activeLang,
     voice: activeVoice,
+    latencyMs,
     customerLanguage: langDetected,
     customerConfidence: langAnalysis.confidence,
     routedModel: activeVoice,

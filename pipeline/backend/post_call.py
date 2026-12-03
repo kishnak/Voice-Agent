@@ -132,7 +132,7 @@ async def handle_call_end(
             from groq import Groq
             client = Groq(api_key=groq_key)
             resp = client.chat.completions.create(
-                model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
                 messages=[
                     {
                         "role": "system",
@@ -233,7 +233,7 @@ async def handle_call_end(
                 if len(digits) == 10:
                     digits = f"91{digits}"
                 async with httpx.AsyncClient(timeout=8.0) as client:
-                    await client.post(
+                    wa_resp = await client.post(
                         "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/",
                         headers={"authkey": msg91_key, "content-type": "application/json"},
                         json={
@@ -250,6 +250,8 @@ async def handle_call_end(
                             },
                         },
                     )
+                    if not wa_resp.is_success:
+                        print(f"[post_call] MSG91 alert HTTP {wa_resp.status_code}: {wa_resp.text[:200]}")
             except Exception as e:
                 print(f"[post_call] MSG91 alert error: {e}")
 

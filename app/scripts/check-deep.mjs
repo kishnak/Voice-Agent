@@ -16,8 +16,8 @@ async function testSarvamFine() {
       body: JSON.stringify({
         inputs: ['नमस्ते'],
         target_language_code: 'hi-IN',
-        speaker: 'anushka',
-        model: 'bulbul:v2'
+        speaker: 'priya',
+        model: 'bulbul:v3'
       })
     });
     const body = await res.text();
