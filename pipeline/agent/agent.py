@@ -10,6 +10,7 @@ from pipecat.audio.filters.base_audio_filter import BaseAudioFilter
 from pipecat.frames.frames import (
     BotStoppedSpeakingFrame,
     EndTaskFrame,
+    ErrorFrame,
     FilterControlFrame,
     FilterEnableFrame,
     FunctionCallResultProperties,
@@ -29,7 +30,7 @@ from pipecat.services.tts_service import TTSSettings
 from agent.tools import get_tools_schema, execute_tool
 from agent.prompt_builder import build_system_prompt
 from agent.language_detector import LanguageDetector, detect_reply_language, detect_tts_locale
-from agent.fallback_chain import get_stt, get_tts, get_llm
+from agent.fallback_chain import get_stt, get_tts, get_llm, resolve_groq_model
 from agent.guardrails import (
     DPDP_CONSENT_STANDARD,
     DPDP_CONSENT_PRIVACY,
@@ -330,6 +331,9 @@ def warmup_pipeline():
         from pipecat.services.groq.llm import GroqLLMService  # noqa: F401
         from voicelink.integrations.pipecat.serializer import VoiceLinkFrameSerializer  # noqa: F401
         SileroVADAnalyzer()
+        groq_key = os.getenv("GROQ_API_KEY", "").strip()
+        if groq_key:
+            resolve_groq_model(groq_key, os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"))
         print("[warmup] Pipecat, Sarvam, Groq, VoiceLink, and Silero VAD pre-loaded")
     except Exception as e:
         print(f"[warmup] Non-fatal warmup error: {e}")
@@ -483,6 +487,26 @@ async def run_agent(
 
             async def process_frame(self, frame, direction: FrameDirection):
                 await super().process_frame(frame, direction)
+                if direction == FrameDirection.UPSTREAM and isinstance(frame, ErrorFrame):
+                    err_msg = str(getattr(frame, "error", "") or "")
+                    if "llm" in err_msg.lower() or "groq" in err_msg.lower() or "404" in err_msg.lower() or "completion" in err_msg.lower():
+                        apology = (
+                            "माफ़ कीजिए, अभी थोड़ी तकनीकी समस्या आ रही है। हमारी टीम आपको जल्द ही वापस कॉल करेगी।"
+                            if state["caller_lang"] == "hi"
+                            else "I am sorry, we hit a brief technical issue. Our clinic team will call you back shortly."
+                        )
+                        target_locale = "hi-IN" if state["caller_lang"] == "hi" else "en-IN"
+                        if target_locale != state["current_tts_locale"]:
+                            upd = _build_tts_update_frame(tts, target_locale, tenant_voice=tenant.get("voice"))
+                            if upd is not None:
+                                await self.push_frame(upd, FrameDirection.DOWNSTREAM)
+                                state["current_tts_locale"] = target_locale
+                        await self.push_frame(
+                            TTSSpeakFrame(text=apology, append_to_context=False),
+                            FrameDirection.DOWNSTREAM,
+                        )
+                    await self.push_frame(frame, direction)
+                    return
                 if isinstance(frame, TranscriptionFrame) and getattr(frame, "text", ""):
                     raw_lang = getattr(frame, "language", None)
                     stt_lang = str(getattr(raw_lang, "value", raw_lang) or "")
@@ -641,11 +665,11 @@ async def run_agent(
             context,
             user_params=LLMUserAggregatorParams(
                 vad_analyzer=SileroVADAnalyzer(
-                    params=VADParams(confidence=0.82, start_secs=0.35, stop_secs=0.6, min_volume=0.72)
+                    params=VADParams(confidence=0.82, start_secs=0.35, stop_secs=0.2, min_volume=0.72)
                 ),
                 user_turn_strategies=UserTurnStrategies(
                     start=[MinWordsUserTurnStartStrategy(min_words=2, use_interim=True)],
-                    stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.7)],
+                    stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.6)],
                 ),
                 user_mute_strategies=[
                     MuteUntilFirstBotCompleteUserMuteStrategy(),
@@ -720,6 +744,12 @@ async def run_agent(
             ),
         )
         task_holder["task"] = task
+
+        @transport.event_handler("on_client_disconnected")
+        async def _on_client_disconnected(transport_ref, client):
+            if task_holder.get("task") is not None:
+                await task_holder["task"].cancel()
+
         runner = PipelineRunner()
         try:
             await runner.run(task)

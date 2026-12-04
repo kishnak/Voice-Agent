@@ -318,6 +318,13 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
         class FakeTransport:
             def __init__(self, websocket, params):
                 captured_ws_params["params"] = params
+                self._handlers = {}
+
+            def event_handler(self, ev):
+                def _dec(fn):
+                    self._handlers[ev] = fn
+                    return fn
+                return _dec
 
             def input(self):
                 return MagicMock()
@@ -344,7 +351,7 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
         up = captured_user_params["params"]
         self.assertEqual(up.vad_analyzer.params.confidence, 0.82)
         self.assertEqual(up.vad_analyzer.params.start_secs, 0.35)
-        self.assertEqual(up.vad_analyzer.params.stop_secs, 0.6)
+        self.assertEqual(up.vad_analyzer.params.stop_secs, 0.2)
         self.assertEqual(up.vad_analyzer.params.min_volume, 0.72)
         self.assertEqual(up.user_idle_timeout, 12.0)
         self.assertIsInstance(up.user_turn_strategies.start[0], MinWordsUserTurnStartStrategy)
@@ -526,17 +533,23 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
         render_text = (REPO_ROOT / "render.yaml").read_text(encoding="utf-8")
         self.assertNotIn("sarvam-m", render_text)
         self.assertNotIn("saaras:v2", render_text)
+        self.assertNotIn("llama-3.3-70b-versatile", render_text)
         self.assertIn("sarvam-105b", render_text)
-        self.assertIn("llama-3.3-70b-versatile", render_text)
+        self.assertIn("openai/gpt-oss-20b", render_text)
         self.assertIn("VOICELINK_NOISE_CANCEL", render_text)
+
+        from agent.fallback_chain import resolve_groq_model
+        with patch("agent.fallback_chain._get_accessible_groq_models", return_value={"openai/gpt-oss-20b", "openai/gpt-oss-120b"}):
+            self.assertEqual(resolve_groq_model("gsk_real_key_value", "llama-3.3-70b-versatile"), "openai/gpt-oss-20b")
+            self.assertEqual(resolve_groq_model("gsk_real_key_value", "openai/gpt-oss-120b"), "openai/gpt-oss-120b")
 
         with patch.dict(os.environ, {"USE_SARVAM_LLM": "1", "SARVAM_API_KEY": "k", "SARVAM_LLM_MODEL": "sarvam-m"}, clear=False):
             s_llm = get_llm()
             self.assertEqual(s_llm._settings.model, "sarvam-105b")
 
-        with patch.dict(os.environ, {"USE_SARVAM_LLM": "0", "GROQ_API_KEY": "g", "GROQ_MODEL": "llama-3.3-70b-versatile"}, clear=False):
+        with patch.dict(os.environ, {"USE_SARVAM_LLM": "0", "GROQ_API_KEY": "g", "GROQ_MODEL": "openai/gpt-oss-20b"}, clear=False):
             g_llm = get_llm()
-            self.assertEqual(g_llm._settings.model, "llama-3.3-70b-versatile")
+            self.assertEqual(g_llm._settings.model, "openai/gpt-oss-20b")
 
         fields = _extract_voicelink_start_fields({
             "event": "start",

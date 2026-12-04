@@ -130,9 +130,10 @@ async def handle_call_end(
     if groq_key and transcript and not existing_summary:
         try:
             from groq import Groq
+            from agent.fallback_chain import resolve_groq_model
             client = Groq(api_key=groq_key)
             resp = client.chat.completions.create(
-                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                model=resolve_groq_model(groq_key, os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")),
                 messages=[
                     {
                         "role": "system",

@@ -42,6 +42,69 @@ _SUPPORTED_SARVAM_LLM_MODELS = {
 }
 
 
+_SARVAM_VOICE_ALIASES = {
+    "saaras_v2": "shubh",
+    "saaras": "shubh",
+    "bulbul_v2": "priya",
+    "bulbul_v3": "priya",
+    "bulbul:v2": "priya",
+    "bulbul:v3": "priya",
+    "indic": "priya",
+}
+
+_GROQ_PREFERRED_MODELS = (
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+)
+_GROQ_MODELS_CACHE: dict[str, set[str]] = {}
+
+
+def _get_accessible_groq_models(groq_key: str) -> set[str]:
+    key = str(groq_key or "").strip()
+    if len(key) < 12 or "test" in key.lower():
+        return set()
+    cache_key = key[-8:]
+    if cache_key in _GROQ_MODELS_CACHE:
+        return _GROQ_MODELS_CACHE[cache_key]
+    try:
+        import httpx
+
+        r = httpx.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=2.5,
+        )
+        if r.is_success:
+            ids = {m.get("id") for m in r.json().get("data", []) if isinstance(m, dict) and m.get("id")}
+            if ids:
+                _GROQ_MODELS_CACHE[cache_key] = ids
+                return ids
+    except Exception:
+        pass
+    return set()
+
+
+def resolve_groq_model(groq_key: str, requested_model: str | None = None) -> str:
+    req = (requested_model or os.getenv("GROQ_MODEL", "openai/gpt-oss-20b") or "openai/gpt-oss-20b").strip()
+    if not req:
+        req = "openai/gpt-oss-20b"
+    accessible = _get_accessible_groq_models(groq_key)
+    if not accessible or req in accessible:
+        return req
+    for cand in _GROQ_PREFERRED_MODELS:
+        if cand in accessible:
+            print(f"[llm] Requested Groq model {req!r} unavailable on key; auto-selected {cand!r}")
+            return cand
+    for cand in sorted(accessible):
+        if "whisper" not in cand and "guard" not in cand and "orpheus" not in cand:
+            print(f"[llm] Requested Groq model {req!r} unavailable on key; auto-selected {cand!r}")
+            return cand
+    return req
+
+
 def _resolve_sarvam_speaker(voice: str | None = None) -> str:
     default_speaker = os.getenv("SARVAM_TTS_VOICE", "priya").strip().lower() or "priya"
     if default_speaker not in _SARVAM_V3_SPEAKERS:
@@ -49,15 +112,17 @@ def _resolve_sarvam_speaker(voice: str | None = None) -> str:
     raw = str(voice or "").strip().lower()
     if not raw:
         return default_speaker
+    if raw in _SARVAM_VOICE_ALIASES:
+        return _SARVAM_VOICE_ALIASES[raw]
     if raw.startswith("sarvam_"):
         candidate = raw[len("sarvam_"):]
+        if candidate in _SARVAM_VOICE_ALIASES:
+            return _SARVAM_VOICE_ALIASES[candidate]
         if candidate in _SARVAM_V3_SPEAKERS:
             return candidate
         return default_speaker
     if raw in _SARVAM_V3_SPEAKERS:
         return raw
-    if raw in ("bulbul:v2", "bulbul:v3", "bulbul_v2", "bulbul_v3", "indic"):
-        return default_speaker
     return default_speaker
 
 
@@ -135,7 +200,7 @@ def _build_sarvam_tts(sarvam_key: str, lang: str, voice: str | None = None):
     raw_model = os.getenv("SARVAM_TTS_MODEL", "bulbul:v3").strip()
     tts_model = "bulbul:v3" if raw_model in ("", "bulbul:v2") else raw_model
     speaker = _resolve_sarvam_speaker(voice)
-    pace = float(os.getenv("SARVAM_TTS_PACE", "1.0"))
+    pace = float(os.getenv("SARVAM_TTS_PACE", "0.95"))
     temperature = float(os.getenv("SARVAM_TTS_TEMPERATURE", "0.6"))
     locale = "hi-IN" if lang == "hi" else "en-IN"
     return SarvamTTSService(
@@ -147,7 +212,7 @@ def _build_sarvam_tts(sarvam_key: str, lang: str, voice: str | None = None):
             language=locale,
             pace=pace,
             temperature=temperature,
-            min_buffer_size=50,
+            min_buffer_size=30,
         ),
     )
 
@@ -268,7 +333,7 @@ def _build_sarvam_llm(sarvam_key: str):
 def _build_groq_llm(groq_key: str):
     from pipecat.services.groq.llm import GroqLLMService
 
-    model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile"
+    model = resolve_groq_model(groq_key, os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"))
     temp = float(os.getenv("GROQ_TEMPERATURE", "0.3"))
     settings_kwargs: dict = {"model": model, "temperature": temp}
     low = model.lower()

@@ -121,13 +121,13 @@ VOICE_CAPABILITY_REPLY_HI = (
 )
 
 DPDP_CONSENT_STANDARD = (
-    "Namaste, yeh call appointment booking aur quality ke liye record ki jaa rahi hai. "
-    "Sehmat na hone par aap call kaat sakte hain. This call may be recorded for booking and quality."
+    "नमस्ते, यह कॉल अपॉइंटमेंट बुकिंग और क्वालिटी के लिए रिकॉर्ड की जा रही है। "
+    "सहमत न होने पर आप कॉल काट सकते हैं। This call may be recorded for booking and quality."
 )
 
 DPDP_CONSENT_PRIVACY = (
-    "Namaste, yeh call appointment booking ke liye AI receptionist dwara handle ki jaa rahi hai; "
-    "audio record nahi ho raha hai. This call is handled by an AI receptionist for booking without audio recording."
+    "नमस्ते, यह कॉल अपॉइंटमेंट बुकिंग के लिए एआई रिसेप्शनिस्ट द्वारा संभाली जा रही है; "
+    "ऑडियो रिकॉर्ड नहीं हो रहा है। This call is handled by an AI receptionist for booking without audio recording."
 )
 
 
