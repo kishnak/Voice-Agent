@@ -1,0 +1,43 @@
+# Environment & secrets (never commit)
+.env
+.env.*
+*.local
+*.pem
+*.key
+
+# Private documentation, pricing notes, schemas & internal workspace files (keep local only)
+*.md
+!/README.md
+competitor_offerings*
+extracted_files/
+outbond/
+supabase/
+.agent/
+.agents/
+
+# Node / Frontend
+node_modules/
+app/node_modules/
+app/web/node_modules/
+app/web/dist/
+dist/
+
+# Python / Pipeline
+pipeline/venv/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local mock DB & uploads
+app/server/.data/
+uploads/
+
+# Cloudflare Wrangler
+.wrangler/
+
+# OS / Logs
+.DS_Store
+*.log
+npm-debug.log*

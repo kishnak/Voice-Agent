@@ -1,0 +1,29 @@
+{
+  "name": "voice-agent-saas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-tenant AI voice-agent SaaS — AI phone receptionist for SMBs. Express + React/Vite + Supabase + Groq.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:web": "npm --prefix web run dev",
+    "build": "npm --prefix web install && npm --prefix web run build",
+    "start": "NODE_ENV=production node server/index.js",
+    "seed": "node server/db/seed.js",
+    "smoke": "node server/smoke.js",
+    "check:keys": "node scripts/check-api-keys.mjs",
+    "install:all": "npm install && npm --prefix web install"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1181.0",
+    "@aws-sdk/s3-request-presigner": "^3.1181.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

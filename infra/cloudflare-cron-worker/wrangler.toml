@@ -1,0 +1,19 @@
+name = "kishnaxai-cron-watchdog"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+PIPELINE_URL = "https://kishnaxai-pipeline.onrender.com"
+API_URL = "https://kishnaxai-api.onrender.com"
+# IMPORTANT: On Render Free Tier (750 free hours/month per workspace), keep ONLY
+# the voice pipeline warm 24/7 ("false"), OR host API on Koyeb/another account before
+# flipping PING_API to "true".
+PING_API = "false"
+
+# Add secret in Cloudflare Dashboard / Wrangler before deploying:
+#   npx wrangler secret put INTERNAL_API_SECRET
+[triggers]
+crons = [
+  "*/12 * * * *", # Keep-alive ping every 12 mins (prevents 15-min Render spin-down)
+  "30 20 * * *"   # Daily 02:00 AM IST DPDP retention purge
+]

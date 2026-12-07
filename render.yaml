@@ -1,0 +1,192 @@
+# Render Blueprint — KishnaxAI (Inbound AI Voice Receptionist SaaS)
+# IMPORTANT (Render Free Tier 750 hrs/month workspace limit):
+#   - 1 service kept awake 24/7 = ~744 hrs/mo (fits inside 750 free hours/mo).
+#   - Keeping BOTH services awake 24/7 consumes ~1,488 hrs/mo and exhausts the
+#     free 750-hr workspace pool mid-month!
+#   - Recommended free setup: keep `kishnaxai-pipeline` pinged 24/7 via the
+#     Cloudflare Worker cron (so inbound phone calls never drop), and
+#     either let `kishnaxai-api` sleep when the dashboard is idle OR host
+#     `kishnaxai-api` on Koyeb Free / second free tier.
+
+services:
+  - type: web
+    name: kishnaxai-pipeline
+    runtime: python
+    region: singapore
+    plan: free
+    rootDir: pipeline
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: APP_ENV
+        value: production
+      - key: MOCK_MODE
+        value: "false"
+      - key: PUBLIC_BASE_URL
+        value: https://kishnaxai-pipeline.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://voice.kishnaxai.in,https://kishnaxai-api.onrender.com
+      - key: VOICELINK_BASE_URL
+        value: https://app.voicelink.co.in/api
+      - key: VOICELINK_DEFAULT_DID
+        sync: false
+      - key: VOICELINK_AUDIO_FORMAT
+        value: alaw
+      - key: VOICELINK_NOISE_CANCEL
+        value: "1"
+      - key: SARVAM_STT_MODEL
+        value: saaras:v3
+      - key: SARVAM_LLM_MODEL
+        value: sarvam-105b
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v3
+      - key: SARVAM_TTS_VOICE
+        value: priya
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_REASONING_EFFORT
+        value: low
+      - key: AZURE_SPEECH_REGION
+        value: centralindia
+      - key: AZURE_SPEECH_VOICE
+        value: en-IN-NeerjaNeural
+      - key: AWS_REGION
+        value: ap-south-1
+      - key: AWS_S3_BUCKET
+        value: kishnaxai-recordings-mumbai
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: VOICELINK_WEBHOOK_SECRET
+        sync: false
+      - key: PIPELINE_WS_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: VOICELINK_API_TOKEN
+        sync: false
+      - key: VOICELINK_USERNAME
+        sync: false
+      - key: VOICELINK_PASSWORD
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AZURE_SPEECH_KEY
+        sync: false
+      - key: CALCOM_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: KishnaxAI <onboarding@resend.dev>
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: MSG91_SENDER_ID
+        value: VOICEA
+      - key: MSG91_WHATSAPP_NUMBER
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: web
+    name: kishnaxai-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: app
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MOCK_MODE
+        value: "false"
+      - key: PUBLIC_BASE_URL
+        value: https://kishnaxai-api.onrender.com
+      - key: PIPELINE_PUBLIC_URL
+        value: https://kishnaxai-pipeline.onrender.com
+      - key: ALLOWED_ORIGINS
+        value: https://voice.kishnaxai.in
+      - key: VOICELINK_BASE_URL
+        value: https://app.voicelink.co.in/api
+      - key: ADMIN_ALERT_EMAIL
+        value: kishna@kishnaxai.in
+      - key: SARVAM_STT_MODEL
+        value: saaras:v3
+      - key: SARVAM_LLM_MODEL
+        value: sarvam-105b
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v3
+      - key: SARVAM_TTS_VOICE
+        value: priya
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_REASONING_EFFORT
+        value: low
+      - key: AZURE_SPEECH_REGION
+        value: centralindia
+      - key: AWS_REGION
+        value: ap-south-1
+      - key: AWS_S3_BUCKET
+        value: kishnaxai-recordings-mumbai
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: VOICELINK_WEBHOOK_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: VOICELINK_API_TOKEN
+        sync: false
+      - key: VOICELINK_USERNAME
+        sync: false
+      - key: VOICELINK_PASSWORD
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AZURE_SPEECH_KEY
+        sync: false
+      - key: CALCOM_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: KishnaxAI <onboarding@resend.dev>
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: MSG91_SENDER_ID
+        value: VOICEA
+      - key: MSG91_WHATSAPP_NUMBER
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false

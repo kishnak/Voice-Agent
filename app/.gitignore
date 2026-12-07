@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+web/node_modules/
+
+# build output
+web/dist/
+
+# env / secrets
+.env
+.env.production
+.env.local
+*.local
+
+# logs / os
+*.log
+npm-debug.log*
+.DS_Store
+
+# runtime data (mock-mode persistence, uploads)
+server/.data/
+uploads/
