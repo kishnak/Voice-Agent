@@ -1,0 +1,8 @@
+# Exclude frontend UI scaffolding, CRUD route boilerplate, mock/seed data, and helper scripts from GitHub Linguist language statistics
+app/web/** linguist-detectable=false
+app/scripts/** linguist-detectable=false
+app/server/routes/** linguist-detectable=false
+app/server/db/mockData.js linguist-detectable=false
+app/server/db/seed.js linguist-detectable=false
+app/server/smoke.js linguist-detectable=false
+infra/** linguist-detectable=false
