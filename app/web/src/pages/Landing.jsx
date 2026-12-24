@@ -22,9 +22,7 @@ import {
   ShoppingBag,
   Landmark,
   Shield,
-  Quote,
   Radio,
-  Star,
   Menu,
   X,
 } from 'lucide-react';
@@ -50,13 +48,6 @@ const VERTICALS = [
       'Saves 2 hours/day of receptionist manual follow-up phone time',
       '100% DPDP Act 2023 compliant patient data confidentiality',
     ],
-    testimonial: {
-      quote:
-        'We were losing 30–40 patient calls a day during surgery hours. The AI now answers instantly, books the slot, and sends WhatsApp confirmation. We added 4 slots a day — that is ₹2 lakh extra revenue every month.',
-      author: 'Dr. Priya Sharma',
-      title: 'Delhi Dental Clinic',
-      rating: '4.8 Google Rating',
-    },
   },
   {
     id: 'salons',
@@ -73,13 +64,6 @@ const VERTICALS = [
       'Reduces front-desk phone time by 80%',
       'Real-time Google/Zoho calendar lock with automated token dispatch',
     ],
-    testimonial: {
-      quote:
-        'Staff spent 3 hours a day just answering calls and rescheduling. The AI does it all automatically. No-shows dropped by 40% with WhatsApp confirmations.',
-      author: 'Ravi Patel',
-      title: 'Salon 360, Mumbai',
-      rating: '4.9 Trustpilot Rating',
-    },
   },
   {
     id: 'realestate',
@@ -96,12 +80,6 @@ const VERTICALS = [
       'Schedules property visits directly onto agent calendar',
       'Reduces lead follow-up cycle by 70%',
     ],
-    testimonial: {
-      quote:
-        'Lead qualification is a game-changer. The AI tells me which leads have budget approved and want to see the villa this weekend. I close 3–4 more sales every month.',
-      author: 'Ankita Singh',
-      title: 'Singh Properties, Bangalore',
-    },
   },
   {
     id: 'coaching',
@@ -118,12 +96,6 @@ const VERTICALS = [
       'Books demo classes and dispatches syllabus brochures on WhatsApp',
       'Increases admission conversion rates by 25%',
     ],
-    testimonial: {
-      quote:
-        'During admission season, our counselors were drowning in 200+ calls/day. KishnaxAI handled 80% of inquiries, qualified the students, and boosted enrollments by 25%.',
-      author: 'Raj Kumar',
-      title: 'IIT Academy Delhi',
-    },
   },
   {
     id: 'qcommerce',
@@ -140,12 +112,6 @@ const VERTICALS = [
       'Answers order tracking and refund status without human agent queues',
       'Scales inbound customer support seamlessly during festive sales',
     ],
-    testimonial: {
-      quote:
-        'Our COD order inquiries and delivery reschedules are resolved 30% faster. Callers confirm slots naturally in their preferred language.',
-      author: 'Vikas Mehra',
-      title: 'Operations Head, UrbanD2C',
-    },
   },
   {
     id: 'finance',
@@ -162,12 +128,6 @@ const VERTICALS = [
       'Answers branch hours, document checklists & escalates disputes to staff',
       'Reduces front-desk call wait overhead by 40%',
     ],
-    testimonial: {
-      quote:
-        'Inbound EMI query wait times dropped to zero while maintaining complete consent logs and 2-year CDR compliance.',
-      author: 'Amit Desai',
-      title: 'Operations Manager, LendFast Finance',
-    },
   },
   {
     id: 'insurance',
@@ -184,12 +144,6 @@ const VERTICALS = [
       'Reduces claim desk phone wait times by 50%',
       'Maintains encrypted CDR records and Legal Hold audit readiness',
     ],
-    testimonial: {
-      quote:
-        'Policy renewals are up 12% and we have zero compliance headaches. Disclaimers are read accurately on every single call.',
-      author: 'Sanjay Singhal',
-      title: 'Director, ShieldLife Insurance Advisors',
-    },
   },
 ];
 
@@ -805,7 +759,7 @@ export default function Landing() {
                 aria-label={selectedVertical.name}
                 className="p-6 sm:p-10 rounded-2xl bg-white border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
               >
-                <div className="lg:col-span-7 space-y-5">
+                <div className="lg:col-span-6 space-y-5">
                   <span
                     className={`inline-block px-3 py-1 rounded-full border font-mono text-[10px] font-bold uppercase tracking-wider ${selectedVertical.accentBg}`}
                   >
@@ -824,7 +778,14 @@ export default function Landing() {
                       <span className="font-bold text-sm tabular-nums mt-0.5 block">{selectedVertical.recoveryMonthly}</span>
                     </div>
                   </div>
-                  <ul className="space-y-2.5 text-sm text-slate-700 pt-1">
+                </div>
+
+                {/* Key Capabilities Checklist */}
+                <div className="lg:col-span-6 p-6 sm:p-7 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                  <div className="text-xs font-mono uppercase tracking-wider font-bold text-slate-500">
+                    What KishnaxAI Handles Automatically
+                  </div>
+                  <ul className="space-y-3 text-sm text-slate-700">
                     {selectedVertical.points.map((p, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
@@ -832,25 +793,14 @@ export default function Landing() {
                       </li>
                     ))}
                   </ul>
-                </div>
-
-                {/* Testimonial Quote */}
-                <div className="lg:col-span-5 p-6 sm:p-7 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                  <Quote className="w-6 h-6 text-blue-600/80" aria-hidden="true" />
-                  <blockquote className="text-sm text-slate-700 leading-relaxed font-normal">
-                    &ldquo;{selectedVertical.testimonial.quote}&rdquo;
-                  </blockquote>
-                  <div className="border-t border-slate-200 pt-4 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-bold text-slate-950 text-sm">{selectedVertical.testimonial.author}</div>
-                      <div className="text-xs font-mono text-slate-600">{selectedVertical.testimonial.title}</div>
-                    </div>
-                    {selectedVertical.testimonial.rating && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[10px] font-bold shrink-0">
-                        <Star className="w-3 h-3 fill-amber-500 text-amber-600" aria-hidden="true" />
-                        <span>{selectedVertical.testimonial.rating}</span>
-                      </span>
-                    )}
+                  <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-3">
+                    <Link
+                      to="/demo"
+                      className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold text-blue-700 hover:text-blue-800 ${FOCUS_RING}`}
+                    >
+                      <span>Hear Live Voice Demo</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </Link>
                   </div>
                 </div>
               </div>
