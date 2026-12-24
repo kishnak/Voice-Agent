@@ -521,7 +521,7 @@ export default function ShowcaseDemo() {
       </main>
 
       <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-500 font-mono">
-        KishnaxAI (MSME Registered) · Prayagraj, Uttar Pradesh, India · AI reception 24×7 · Human support Mon–Fri 9:00 AM–7:00 PM IST (24h response on off-days)
+        KishnaxAI (MSME Registered) · AI reception 24×7 · Support: Mon–Fri 9:00 AM–7:00 PM IST (24h response on off-days)
       </footer>
     </div>
   );

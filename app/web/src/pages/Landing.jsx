@@ -1215,9 +1215,6 @@ export default function Landing() {
               <p className="text-slate-600 leading-relaxed max-w-sm">
                 KishnaxAI Voice Agent SaaS — AI That Answers. Converts. Closes. Built specifically for Indian clinics, salons, real estate, and enterprises in 14 Indian languages.
               </p>
-              <div className="font-mono text-[11px] text-slate-500 font-semibold">
-                Built in Prayagraj, Uttar Pradesh, India.
-              </div>
             </div>
 
             {/* Col 2 */}
@@ -1275,7 +1272,7 @@ export default function Landing() {
           </div>
 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 border-t border-slate-200 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] font-mono text-slate-500">
-            <div>© 2026 KishnaxAI (MSME Registered) • Prayagraj, Uttar Pradesh, India. All rights reserved.</div>
+            <div>© 2026 KishnaxAI (MSME Registered). All rights reserved.</div>
             <div className="flex items-center gap-4">
               <Link to="/privacy" className={`hover:text-slate-900 rounded ${FOCUS_RING}`}>Privacy Policy</Link>
               <span>•</span>

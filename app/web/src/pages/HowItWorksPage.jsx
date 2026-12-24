@@ -215,7 +215,7 @@ export default function HowItWorksPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs pt-2">
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <div className="font-bold text-slate-900">Does AI answer 24×7?</div>
-              <p className="text-slate-600">Yes. Automated inbound AI reception operates 24×7. Human onboarding &amp; support runs Mon–Fri, 9:00 AM – 7:00 PM IST (24h response on weekends/off-days).</p>
+              <p className="text-slate-600">Yes. Automated inbound AI reception operates 24×7. Onboarding &amp; support runs Mon–Fri, 9:00 AM – 7:00 PM IST (24h response on weekends/off-days).</p>
             </div>
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
               <div className="font-bold text-slate-900">What about privacy &amp; recordings?</div>

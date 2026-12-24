@@ -233,7 +233,7 @@ export default function ContactPage() {
               </div>
               <div className="flex items-start gap-2.5 pt-2 border-t border-slate-100">
                 <Clock className="w-4 h-4 text-cyan-600 flex-shrink-0 mt-0.5" />
-                <span>AI Reception: 24×7 Automated • Human Support: Mon–Fri, 9:00 AM – 7:00 PM IST (24h response on weekends &amp; off-days)</span>
+                <span>AI Reception: 24×7 Automated • Support: Mon–Fri, 9:00 AM – 7:00 PM IST (24h response on weekends &amp; off-days)</span>
               </div>
             </div>
           </div>

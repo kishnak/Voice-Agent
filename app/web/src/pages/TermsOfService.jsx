@@ -48,7 +48,7 @@ export default function TermsOfService() {
               KishnaxAI provides cloud-based conversational AI receptionists strictly for <strong>inbound call answering, verified FAQ inquiry handling, appointment booking, and transactional WhatsApp/SMS confirmation</strong>. Automated outbound telemarketing or cold-calling is strictly disabled.
             </p>
             <p>
-              Automated AI call reception operates <strong>24×7</strong>. Human customer support operates <strong>Monday–Friday, 9:00 AM – 7:00 PM IST</strong>, with weekend and off-day ticket responses within <strong>24 hours</strong>.
+              Automated AI call reception operates <strong>24×7</strong>. Customer support operates <strong>Monday–Friday, 9:00 AM – 7:00 PM IST</strong>, with weekend and off-day ticket responses within <strong>24 hours</strong>.
             </p>
           </section>
 

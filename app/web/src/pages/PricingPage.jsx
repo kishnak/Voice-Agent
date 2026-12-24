@@ -34,7 +34,7 @@ const TIERS = [
       '24/7 AI Reception & Cal.com / Calendar Booking',
       'Standard (Mumbai S3 Audio) or Privacy (Transcript-Only) Mode',
       'Instant WhatsApp & Email Follow-up Summary',
-      'Human Support: Mon–Fri 9 AM–7 PM IST (24h off-day response)',
+      'Support: Mon–Fri 9 AM–7 PM IST (24h off-day response)',
       'Inclusive Pricing (No hidden GST surcharge)',
     ],
     highlight: false,
@@ -59,7 +59,7 @@ const TIERS = [
       'WhatsApp + SMS Automated Confirmation',
       'Standard (Mumbai S3) or Privacy (Transcript-Only) Mode',
       'Extra DID +₹499/mo · Extra Channel +₹299/mo',
-      'Human Support: Mon–Fri 9 AM–7 PM IST (24h off-day response)',
+      'Support: Mon–Fri 9 AM–7 PM IST (24h off-day response)',
     ],
     highlight: true,
     cta: 'Get Growth Plan',
@@ -126,7 +126,7 @@ const FAQS = [
   },
   {
     q: 'What are your support hours & privacy options?',
-    a: 'Automated AI reception runs 24×7. Human support & onboarding operate Mon–Fri, 9:00 AM – 7:00 PM IST with a 24-hour response window on weekends and off-days. You can toggle between Standard (2-yr Mumbai S3) and Privacy (Transcript-Only, zero audio storage) anytime.',
+    a: 'Automated AI reception runs 24×7. Customer support & onboarding operate Mon–Fri, 9:00 AM – 7:00 PM IST with a 24-hour response window on weekends and off-days. You can toggle between Standard (2-yr Mumbai S3) and Privacy (Transcript-Only, zero audio storage) anytime.',
   },
   {
     q: 'Is there an uptime SLA refund guarantee?',
