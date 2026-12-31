@@ -53,7 +53,7 @@ try {
 
   // 3. fresh signup
   const email = `test_${Date.now()}@example.com`;
-  const signup = await api('POST', '/api/auth/signup', { body: { email, password: 'secret123', name: 'Test Owner' } });
+  const signup = await api('POST', '/api/auth/signup', { body: { email, password: 'secret123', name: 'Test Owner', terms_version:'2026-12-31' } });
   check('signup issues token', signup.status === 201 && signup.data.token, `(status ${signup.status})`);
   const token = signup.data.token;
 

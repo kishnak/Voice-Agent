@@ -20,6 +20,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Calls from './pages/Calls.jsx';
 import CallDetail from './pages/CallDetail.jsx';
 import TestCall from './pages/TestCall.jsx';
+import Reception from './pages/Reception.jsx';
 import Appointments from './pages/Appointments.jsx';
 import Contacts from './pages/Contacts.jsx';
 import Knowledge from './pages/Knowledge.jsx';
@@ -91,6 +92,7 @@ export default function App() {
           }
         />
         <Route path="/app/test-3" element={<Navigate to={user ? '/app/test' : '/demo'} replace />} />
+        <Route path="/app/reception" element={<Protected><Layout><Reception /></Layout></Protected>} />
         <Route path="/app/appointments" element={<Protected><Layout><Appointments /></Layout></Protected>} />
         <Route path="/app/contacts" element={<Protected><Layout><Contacts /></Layout></Protected>} />
         <Route path="/app/knowledge" element={<Protected><Layout><Knowledge /></Layout></Protected>} />

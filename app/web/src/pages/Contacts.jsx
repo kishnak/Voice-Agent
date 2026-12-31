@@ -402,15 +402,7 @@ export default function Contacts() {
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {phoneClean && (
-                            <a
-                              href={`https://wa.me/${phoneClean}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              title="Direct WhatsApp"
-                              className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition-all"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                            </a>
+                            <a href="/app/reception" title="Check messaging permissions" className="text-teal-300 text-xs">Desk</a>
                           )}
 
                           {phoneClean && (

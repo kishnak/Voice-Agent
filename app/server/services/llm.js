@@ -5,25 +5,25 @@
 //   - OpenAI (gpt-4o-mini) when OPENAI_API_KEY is set  [alternate]
 //   - a capable rule-based mock otherwise, so the agent still answers from the
 //     knowledge base and still triggers tools with zero keys.
-import { config, isReal } from '../config.js';
+import { config, isLocalMockDev, isReal } from '../config.js';
 
 /**
  * @param {{messages:Array, tools?:Array, temperature?:number, maxTokens?:number, mockContext?:object}} opts
  * @returns {Promise<{content:string, toolCalls:Array<{id,name,arguments}>, provider:string}>}
  */
 export async function chat({ messages, tools, temperature = 0.4, maxTokens = 400, mockContext } = {}) {
-  // 1. India-resident inference first (Sarvam-M, Vertex AI asia-south1 Mumbai)
+  // Operator must verify processing and logging locations for every enabled provider.
   if (isReal('sarvam')) {
     try {
       return await callOpenAICompatible({
         provider: 'sarvam',
         baseUrl: 'https://api.sarvam.ai/v1',
         apiKey: config.sarvam.key,
-        model: config.sarvam.llmModel || 'sarvam-m',
+        model: config.sarvam.llmModel || 'sarvam-105b',
         messages, tools, temperature, maxTokens,
       });
     } catch (err) {
-      console.warn(`[llm] Sarvam error: ${err.message}. Falling back...`);
+      console.warn(`[llm] Sarvam error: checking fallback`);
     }
   }
   if (isReal('vertex')) {
@@ -37,7 +37,7 @@ export async function chat({ messages, tools, temperature = 0.4, maxTokens = 400
         messages, tools, temperature, maxTokens,
       });
     } catch (err) {
-      console.warn(`[llm] Vertex Mumbai error: ${err.message}. Falling back...`);
+      console.warn(`[llm] Vertex Mumbai error: checking fallback`);
     }
   }
   if (isReal('groq')) {
@@ -50,7 +50,7 @@ export async function chat({ messages, tools, temperature = 0.4, maxTokens = 400
         messages, tools, temperature, maxTokens,
       });
     } catch (err) {
-      console.warn(`[llm] Groq error: ${err.message}. Falling back...`);
+      console.warn(`[llm] Groq error: checking fallback`);
       if (!isReal('gemini') && !isReal('openai')) {
         return mockChat({ messages, tools, mockContext });
       }
@@ -99,7 +99,7 @@ async function callOpenAICompatible({ provider, baseUrl, apiKey, model, messages
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`${provider} LLM error ${res.status}: ${text.slice(0, 300)}`);
+    throw new Error(`${provider} LLM error ${res.status}: provider request failed`);
   }
   const data = await res.json();
   const msg = data.choices?.[0]?.message || {};
@@ -123,6 +123,7 @@ function safeJson(s) {
 // Mock LLM — deterministic, guardrail-enforcing mock for offline testing
 // ---------------------------------------------------------------------------
 function mockChat({ messages, tools, mockContext = {} }) {
+  if(!isLocalMockDev())return {content:'The AI desk is unavailable. Please contact staff.',toolCalls:[],provider:'mock'};
   const toolNames = new Set((tools || []).map((t) => t.function?.name));
   const last = messages[messages.length - 1] || {};
 
@@ -295,12 +296,7 @@ const tc = (name, args) => ({
 function confirmTool(toolMsg) {
   const name = toolMsg.name || '';
   const c = String(toolMsg.content || '');
-  if (name === 'book_appointment') return `Great news — ${lower(c)} I've also sent you a confirmation. Anything else?`;
-  if (name === 'send_sms') return "Done — I've just sent that to your phone. Is there anything else?";
-  if (name === 'send_email') return "Sent! Please check your inbox. Anything else I can help with?";
-  if (name === 'escalate_to_human') return "I'm connecting you to a member of our team now. Please hold for just a moment.";
-  if (name === 'lookup_contact') return "Thanks, I've pulled up your details. How can I help?";
-  return 'All set. Is there anything else I can help with?';
+  return c || 'Please ask staff to check.';
 }
 
 // --- tiny NLP helpers for the mock -----------------------------------------

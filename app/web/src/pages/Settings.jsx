@@ -981,11 +981,11 @@ export default function Settings() {
               AI Forwarding Bridge Number: {tenant.phone_number || '<PROVISIONED_ON_KYC_APPROVAL>'}
             </div>
             <div className="text-slate-300">
-              Dial from business SIM: No Answer <span className="text-white">*61*{String(tenant.phone_number || '<BRIDGE_DID>').replace(/\s+/g, '')}#</span> · Busy <span className="text-white">*67*...#</span> · Offline <span className="text-white">*62*...#</span> · Disable All <span className="text-rose-300">##002#</span>
+              Ask the carrier to enable conditional forwarding to your verified bridge. Test busy, unanswered and unreachable cases.
             </div>
             <div className="text-amber-300 flex items-center gap-1.5 font-sans">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span>Anti-Loop Warning: NEVER dial *21* when Escalation Mobile matches your business SIM.</span>
+              <span>Use a separate staff line that never forwards to the bridge.</span>
             </div>
             {byocInfo?.steps && (
               <div className="pt-1 text-slate-400 font-sans">
@@ -1005,17 +1005,7 @@ export default function Settings() {
 
           {/* Recording Privacy Mode & Overage Controls */}
           <div className="pt-3 border-t border-white/5 space-y-2.5">
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Number(form.call_recording) === 0}
-                onChange={(e) => setForm((f) => ({ ...f, call_recording: e.target.checked ? 0 : 1 }))}
-                className="mt-0.5"
-              />
-              <span>
-                <strong className="text-white">Privacy Mode (Transcript-Only / No Audio Stored)</strong> — Sets VoiceLink <code>call_recording: 0</code>. Call metadata (CDR) still locks 2 years per DoT/TRAI rules.
-              </span>
-            </label>
+            <p>Audio archiving is off. Confirm recording is disabled at the carrier. Call transcripts and metadata may still be retained.</p>
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -1087,7 +1077,7 @@ export default function Settings() {
               <input value={kycForm.pan} onChange={(e) => setKycForm((k) => ({ ...k, pan: e.target.value }))} placeholder="AABCP1234F" className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white font-mono" />
             </div>
             <div className="space-y-1">
-              <label className="text-slate-300">Aadhaar / DigiLocker Ref</label>
+              <label className="text-slate-300">Verification provider reference only. Never enter an Aadhaar number or OTP.</label>
               <input value={kycForm.aadhaar_ref} onChange={(e) => setKycForm((k) => ({ ...k, aadhaar_ref: e.target.value }))} placeholder="digilocker:ref" className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white font-mono" />
             </div>
             <div className="space-y-1">
@@ -1117,9 +1107,8 @@ export default function Settings() {
             <input value={kycForm.gbp_url} onChange={(e) => setKycForm((k) => ({ ...k, gbp_url: e.target.value }))} placeholder="https://maps.google.com/?cid=..." className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white" />
           </div>
           <div className="space-y-1.5 pt-1 text-slate-300">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={kycForm.aadhaar_otp_verified} onChange={(e) => setKycForm((k) => ({ ...k, aadhaar_otp_verified: e.target.checked }))} /> Aadhaar / DigiLocker OTP verified</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={kycForm.is_bfsi} onChange={(e) => setKycForm((k) => ({ ...k, is_bfsi: e.target.checked }))} /> BFSI / Financial Services entity (160-series DID lock)</label>
-            <label className="flex items-start gap-2"><input type="checkbox" checked={kycForm.accepted_aup} onChange={(e) => setKycForm((k) => ({ ...k, accepted_aup: e.target.checked }))} className="mt-0.5" /> Accept Inbound-Only AUP, DPDP Call Consent &amp; No Clinical/Legal Advice Indemnity</label>
+            <label className="flex items-start gap-2"><input type="checkbox" checked={kycForm.accepted_aup} onChange={(e) => setKycForm((k) => ({ ...k, accepted_aup: e.target.checked }))} className="mt-0.5" /> I accept the inbound use policy and will obtain required permissions from callers.</label>
           </div>
           <button type="submit" disabled={busy} className="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold">
             {busy ? 'Submitting…' : 'Submit KYC for Admin Approval'}

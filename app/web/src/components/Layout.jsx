@@ -20,6 +20,7 @@ import { Logo } from './ui.jsx';
 
 const NAV = [
   { to: '/app', icon: LayoutDashboard, label: 'Dashboard', end: true },
+  { to: '/app/reception', icon: Phone, label: 'Reception desk' },
   { to: '/app/calls', icon: PhoneCall, label: 'Calls' },
   { to: '/app/test', icon: Radio, label: 'Voice Studio', highlight: true, badge: 'PORTAL' },
   { to: '/app/appointments', icon: Calendar, label: 'Appointments' },
@@ -56,7 +57,7 @@ export default function Layout({ children }) {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand mb-4">
-          <Logo />
+          {tenant?.brand?<strong className='text-lg break-words'>{tenant.brand}</strong>:<Logo />}
         </div>
 
         <nav className="space-y-1">

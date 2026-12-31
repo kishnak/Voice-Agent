@@ -3,7 +3,7 @@
 //
 //   startCall(tenant, caller)      -> creates a call, returns greeting (+TTS)
 //   handleTurn(tenant, call, text) -> STT text in -> RAG -> LLM(+tools) -> reply(+TTS)
-//   endCall(tenant, call)          -> summary + sentiment + usage + owner email
+//   endCall(tenant, call)          -> local summary + usage
 //
 // In-progress conversation transcripts are cached in memory per call id and
 // also persisted turn-by-turn to the `messages` table.
@@ -11,14 +11,11 @@ import { db } from '../db/store.js';
 import { retrieve } from '../services/rag.js';
 import { chat } from '../services/llm.js';
 import { synthesize, parseSpeechPace, combineMp3Segments } from '../services/tts.js';
-import { sendEmail } from '../services/integrations/resend.js';
-import { sendWhatsApp } from '../services/integrations/msg91.js';
-import { archiveRemoteRecording } from '../services/integrations/r2.js';
 import { buildSystemPrompt, greetingFor } from './prompt.js';
 import { toolSchemas, executeTool } from './tools.js';
 import { detectEmergency, EMERGENCY_REPLY, sanitizeAssistantOutput } from './guardrails.js';
 import { detectLanguage, analyzeCustomerLanguage } from './languageDetector.js';
-import { COST_PER_MIN_INR, OVERAGE_INR_PER_MIN, PLANS } from '../config.js';
+import { reviewedTransfers, COST_PER_MIN_INR, OVERAGE_INR_PER_MIN, PLANS } from '../config.js';
 
 const convos = new Map(); // callId -> [{role, content, ...}] (OpenAI message format)
 
@@ -47,7 +44,7 @@ async function persist(tenantId, callId, role, content, toolName) {
 const mapRole = (r) => (r === 'user' ? 'caller' : r === 'assistant' ? 'assistant' : r === 'tool' ? 'tool' : r);
 
 /** Begin a call. Returns { call, reply, tts, voice, language, latencyMs, provider, deflected }. */
-export async function startCall(tenant, { callerNumber, callerName, externalCallId } = {}) {
+export async function startCall(tenant, { callerNumber, callerName, permissionRef, externalCallId } = {}) {
   const turnStart = Date.now();
   if (isQuotaExhausted(tenant)) {
     const reply = quotaDeflectionMessage(tenant);
@@ -71,7 +68,8 @@ export async function startCall(tenant, { callerNumber, callerName, externalCall
     caller_name: callerName || null,
     voicelink_call_id: externalCallId || null,
     started_at: nowIso,
-    dpdp_consent_at: nowIso,
+    notice_at: nowIso, permission_ref:permissionRef || null,
+    simulated: !externalCallId,
     legal_hold: false,
     status: 'in-progress',
     resolved: false,
@@ -80,10 +78,7 @@ export async function startCall(tenant, { callerNumber, callerName, externalCall
   });
 
   const baseGreeting = greetingFor(tenant);
-  const privacyMode = Number(tenant.call_recording ?? 1) === 0;
-  const dpdpNotice = privacyMode
-    ? 'Namaste, yeh call appointment booking ke liye AI receptionist dwara handle ki jaa rahi hai; audio record nahi ho raha hai. This call is handled by an AI receptionist for booking without audio recording.'
-    : 'Namaste, yeh call appointment booking aur quality ke liye record ki jaa rahi hai. Sehmat na hone par aap call kaat sakte hain. This call may be recorded for booking and quality.';
+  const dpdpNotice = 'Namaste, AI receptionist here. We process speech and save text for enquiries and bookings. You can ask for staff.' + (reviewedTransfers()?' Processing may occur outside India.':'');
   const greeting = `${dpdpNotice} ${baseGreeting}`;
   convos.set(call.id, [{ role: 'assistant', content: greeting }]);
   await persist(tenant.id, call.id, 'assistant', greeting);
@@ -187,7 +182,7 @@ export async function handleTurn(tenant, call, callerText) {
   const kbChunks = await retrieve(tenant.id, callerText, 5);
 
   // 2. Build messages: fresh system prompt (with KB + immutable SAFETY_POLICY footer) + history.
-  const system = buildSystemPrompt({ tenant, kbChunks, callerName: call.caller_name });
+  const system = buildSystemPrompt({ tenant, kbChunks });
 
   const messages = [{ role: 'system', content: system }, ...history];
 
@@ -217,12 +212,14 @@ export async function handleTurn(tenant, call, callerText) {
     });
 
     for (const t of llm.toolCalls) {
+      if(t.name==='book_appointment' && usedTools.some(x=>x.name===t.name)) break;
       const result = await executeTool(t.name, t.arguments, { tenant, call });
       usedTools.push({ name: t.name, args: t.arguments, result });
       history.push({ role: 'tool', tool_call_id: t.id, name: t.name, content: result });
       await persist(tenant.id, call.id, 'tool', result, t.name);
     }
 
+    if(usedTools.some(t=>t.name==='book_appointment')) break;
     llm = await chat({
       messages: [{ role: 'system', content: system }, ...history],
       tools: toolSchemas,
@@ -233,7 +230,10 @@ export async function handleTurn(tenant, call, callerText) {
   const rawReply = llm.content || 'Is there anything else I can help you with?';
   // Layer 3 — Post-LLM deterministic output filter before TTS
   const filtered = sanitizeAssistantOutput(rawReply);
-  const reply = filtered.text;
+  const booking=usedTools.find(x=>x.name==='book_appointment');
+  const reply = booking ? booking.result :
+    /(?:booked|appointment (?:is )?confirmed|sent (?:you|a)|बुक हो गई|कन्फर्म हो)/i.test(filtered.text)
+    ? 'Please check the booking status with staff.' : filtered.text;
   history.push({ role: 'assistant', content: reply });
   await persist(tenant.id, call.id, 'assistant', reply);
   convos.set(call.id, history);
@@ -288,35 +288,28 @@ export async function handleTurn(tenant, call, callerText) {
   };
 }
 
-/** End the call: transcript, summary, sentiment, legal hold, recording archive, usage metering. */
+/** End the call: transcript, summary, sentiment, legal hold, usage metering. */
 export async function endCall(tenant, call, { durationSec, recordingUrl } = {}) {
   const history = convos.get(call.id) || [];
   const turns = history.filter((m) => m.role === 'user' || m.role === 'assistant');
   const transcript = turns.map((m) => `${m.role === 'user' ? 'Caller' : tenant.agent_name || 'Agent'}: ${m.content}`).join('\n');
 
   const started = new Date(call.started_at).getTime();
-  const duration = durationSec ?? Math.max(20, Math.round((Date.now() - started) / 1000));
+  const duration = durationSec ?? Math.max(db.supabase?0:20, Math.round((Date.now() - started) / 1000));
 
   const escalated = (await db.getById('calls', call.id))?.escalated || false;
-  const { summary, sentiment } = await summarize(transcript, tenant);
+  const summary=heuristicSummary(transcript), sentiment=heuristicSentiment(transcript);
+  if(db.supabase){
+    const {error}=await db.supabase.rpc('reception_finish',{p_call:call.id,p_tenant:tenant.id,
+      p_duration:Math.max(0,Math.round(duration)),p_text:transcript,p_summary:summary,p_sentiment:sentiment});
+    convos.delete(call.id);
+    if(error)throw Error('Unable to verify call completion');
+    return db.getById('calls',call.id);
+  }
 
   const minutes = +(duration / 60).toFixed(2);
   const costInr = +(minutes * costPerMin()).toFixed(2);
-  const privacyMode = Number(tenant.call_recording ?? 1) === 0;
-  const legalHold = Boolean(escalated || sentiment === 'negative');
-
-  let archivedUrl = null;
-  let recordingKey = null;
-  if (!privacyMode && recordingUrl) {
-    try {
-      const archived = await archiveRemoteRecording({ tenantSlug: tenant.slug, callId: call.id, sourceUrl: recordingUrl });
-      archivedUrl = archived.url || null;
-      recordingKey = archived.key || null;
-    } catch (err) {
-      console.warn(`[endCall] Recording archive error: ${err.message}`);
-    }
-  }
-
+  const legalHold = Boolean(call.legal_hold);
   const updated = await db.update('calls', call.id, {
     ended_at: new Date().toISOString(),
     duration_sec: duration,
@@ -327,9 +320,10 @@ export async function endCall(tenant, call, { durationSec, recordingUrl } = {}) 
     legal_hold: legalHold,
     resolved: !escalated,
     status: 'completed',
-    recording_url: privacyMode ? null : archivedUrl,
-    recording_key: privacyMode ? null : recordingKey,
+    recording_url: null,
+    recording_key: null,
   });
+
 
   // Usage metering (blueprint Part 10 & BUILD_INSTRUCTIONS Phase 6)
   const prevUsed = Number(tenant.minutes_used || 0);
@@ -337,60 +331,8 @@ export async function endCall(tenant, call, { durationSec, recordingUrl } = {}) 
   await db.insert('usage_logs', { tenant_id: tenant.id, call_id: call.id, minutes, cost_inr: costInr, billed_at: new Date().toISOString() });
   await db.update('tenants', tenant.id, { minutes_used: newTotalMinutes });
 
-  // Post-call owner notifications (blueprint Part 7 + differentiators)
-  const owner = await db.getById('users', tenant.owner_id);
-  if (owner?.email) {
-    // 80% limit warning trigger
-    if (newTotalMinutes >= tenant.minutes_limit * 0.8 && prevUsed < tenant.minutes_limit * 0.8) {
-      await sendEmail({
-        to: owner.email,
-        subject: `⚠️ Plan usage warning: ${tenant.name} reached 80% of limit`,
-        text: `Hello,\n\nYour account has reached 80% of its monthly limit (${newTotalMinutes}/${tenant.minutes_limit} mins). Metered overage (when enabled) is billed at ₹${OVERAGE_INR_PER_MIN}/min.\n\n— KishnaxAI (MSME Registered) Billing`,
-      });
-    }
-
-    await sendEmail({
-      to: owner.email,
-      subject: `Call summary — ${tenant.name} (${new Date().toLocaleString('en-IN')})`,
-      text: `Caller: ${call.caller_number}\nDuration: ${duration}s\nSentiment: ${sentiment}\n\n${summary}\n\n— KishnaxAI (MSME Registered) Receptionist`,
-    });
-  }
-  if (sentiment === 'negative' || escalated) {
-    // Sentiment alert on WhatsApp (differentiator #5)
-    await sendWhatsApp({ to: tenant.escalation_number || call.caller_number, message: `⚠️ Attention needed: a caller was ${escalated ? 'escalated' : 'unhappy'}. ${summary.split('\n')[0]}` });
-  }
-
   convos.delete(call.id);
   return updated;
-}
-
-/** Groq-generated summary + sentiment; heuristic fallback in mock mode. */
-async function summarize(transcript, tenant) {
-  if (!transcript.trim()) return { summary: 'No conversation recorded.', sentiment: 'neutral' };
-  try {
-    const res = await chat({
-      messages: [
-        { role: 'system', content: 'You summarize phone calls for a business owner. Reply with 2-3 short bullet points starting with "• ", then a final line exactly like "SENTIMENT: positive|neutral|negative".' },
-        { role: 'user', content: `Summarize this call for ${tenant.name}:\n\n${transcript}` },
-      ],
-      temperature: 0.2,
-      maxTokens: 220,
-      mockContext: { summarize: true },
-    });
-    let text = res.content || '';
-    let sentiment = 'neutral';
-    const m = text.match(/SENTIMENT:\s*(positive|neutral|negative)/i);
-    if (m) {
-      sentiment = m[1].toLowerCase();
-      text = text.replace(m[0], '').trim();
-    } else {
-      sentiment = heuristicSentiment(transcript);
-    }
-    if (!text || res.provider === 'mock') text = heuristicSummary(transcript);
-    return { summary: text, sentiment };
-  } catch {
-    return { summary: heuristicSummary(transcript), sentiment: heuristicSentiment(transcript) };
-  }
 }
 
 function heuristicSummary(transcript) {

@@ -40,7 +40,7 @@ function normalize(v) {
 /** Deterministic hashed bag-of-words embedding — a stand-in for a real model. */
 export function hashEmbed(text) {
   const vec = new Array(EMBED_DIM).fill(0);
-  const tokens = String(text || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  const tokens = String(text || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   for (const t of tokens) {
     const h = parseInt(createHash('md5').update(t).digest('hex').slice(0, 8), 16);
     vec[h % EMBED_DIM] += 1;

@@ -195,6 +195,10 @@ export default function Auth({ mode }) {
               </div>
             </div>
 
+            {!isAdmin && !isLogin && <label className="flex items-start gap-2 text-xs text-slate-700">
+              <input type="checkbox" required className="mt-1" />
+              <span>I am an authorised adult. I accept the <Link target="_blank" className="underline" to="/terms">business terms</Link> and have read the <Link target="_blank" className="underline" to="/privacy">privacy notice</Link>.</span>
+            </label>}
             <button
               type="submit"
               disabled={busy}

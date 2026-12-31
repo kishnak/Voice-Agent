@@ -35,6 +35,7 @@ export const TABLES = [
   'deletion_requests',
   'erasure_audit',
   'demo_bookings',
+  'reception_jobs', 'message_permissions', 'partner_grants',
 ];
 
 function matchWhere(row, where) {
@@ -170,28 +171,9 @@ if (usingMockDb) {
 } else {
   const { createClient } = await import('@supabase/supabase-js');
   const client = createClient(config.supabase.url, config.supabase.key);
-  const { error } = await client.from('tenants').select('id').limit(1);
-  if (error && error.code === 'PGRST205') {
-    console.warn('\n⚠️ [db] Supabase connected, but schema tables (e.g. "tenants", "users") are not created yet in Postgres.');
-    console.warn('⚠️ [db] Run "server/db/schema.sql" in your Supabase SQL Editor to enable full cloud persistence.');
-    console.warn('⚠️ [db] Falling back to in-memory store so the app runs smoothly without crashing.\n');
-    store = new MemoryStore();
-  } else {
-    // Verify write permissions (check if RLS blocks anon writes)
-    const probeId = '00000000-0000-0000-0000-000000000000';
-    const { error: insertErr } = await client.from('events').insert({ id: probeId, type: 'probe' });
-    if (insertErr && insertErr.code === '42501') {
-      console.warn('\n⚠️ [db] Supabase RLS is enabled and blocking writes because the key in SUPABASE_KEY is the public "anon" key.');
-      console.warn('⚠️ [db] To enable live Supabase persistence:');
-      console.warn('⚠️ [db]   1) Set SUPABASE_SERVICE_ROLE_KEY=<service_role_secret_from_supabase_dashboard> in .env, OR');
-      console.warn('⚠️ [db]   2) In Supabase SQL editor run: ALTER TABLE users DISABLE ROW LEVEL SECURITY; (and for other tables).');
-      console.warn('⚠️ [db] Falling back to high-fidelity in-memory store with seeded demo & admin data so the app runs seamlessly.\n');
-      store = new MemoryStore();
-    } else {
-      if (!insertErr) await client.from('events').delete().eq('id', probeId);
-      store = new SupabaseStore(client);
-    }
-  }
+  const { error } = await client.from('tenants').select('id,booking_enabled,wa_enabled,partner_id').limit(1);
+  if (error) throw new Error('Supabase unavailable. Verify the schema and service identity.');
+  store = new SupabaseStore(client);
 }
 
 export const db = store;

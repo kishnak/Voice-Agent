@@ -294,21 +294,21 @@ export default function Admin() {
         <div className="flex items-center justify-between mb-3 text-xs">
           <span className="font-semibold text-white flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-400" />
-            Live Provider Telemetry & APIs
+            Provider checklist
           </span>
-          <span className="text-[11px] font-mono text-slate-400">8 Provider Services Connected</span>
+          <span className="text-[11px] font-mono text-slate-400">Confirm health with each provider</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {[
-            { name: 'Deepgram', role: 'STT & TTS', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Sarvam AI', role: 'Bulbul-v3', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Exotel', role: 'Carrier SIP', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Twilio', role: 'Carrier Alt', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Cal.com', role: 'Scheduler', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Resend', role: 'Mail Relay', status: 'ACTIVE', color: 'emerald' },
-            { name: 'Supabase', role: 'Vector/Store', status: 'CONNECTED', color: 'cyan' },
-            { name: 'Groq Brain', role: 'Neural LLM', status: 'FALLBACK-OK', color: 'amber' },
+            { name: 'Deepgram', role: 'STT & TTS', status: 'VERIFY', color: 'amber' },
+            { name: 'Sarvam AI', role: 'Bulbul-v3', status: 'VERIFY', color: 'amber' },
+            { name: 'Exotel', role: 'Carrier SIP', status: 'VERIFY', color: 'amber' },
+            { name: 'Twilio', role: 'Carrier Alt', status: 'VERIFY', color: 'amber' },
+            { name: 'Calendar', role: 'Internal', status: 'VERIFY SETUP', color: 'amber' },
+            { name: 'Resend', role: 'Mail Relay', status: 'OFF', color: 'amber' },
+            { name: 'Supabase', role: 'Vector/Store', status: 'VERIFY', color: 'amber' },
+            { name: 'Groq Brain', role: 'Neural LLM', status: 'VERIFY', color: 'amber' },
           ].map((srv) => (
             <div
               key={srv.name}
@@ -742,7 +742,7 @@ export default function Admin() {
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-white flex items-center gap-2">
             <Trash2 className="w-4 h-4 text-rose-400" />
-            DPDP Recording Deletion Requests (2-Yr CDR Preserved)
+            Call erasure requests and holds
           </span>
           <span className="text-xs font-mono text-slate-400">{deletionQueue.length} total requests</span>
         </div>

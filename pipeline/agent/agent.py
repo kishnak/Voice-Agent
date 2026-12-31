@@ -32,7 +32,6 @@ from agent.prompt_builder import build_system_prompt
 from agent.language_detector import LanguageDetector, detect_reply_language, detect_tts_locale
 from agent.fallback_chain import get_stt, get_tts, get_llm, resolve_groq_model
 from agent.guardrails import (
-    DPDP_CONSENT_STANDARD,
     DPDP_CONSENT_PRIVACY,
     detect_emergency,
     get_emergency_reply,
@@ -223,6 +222,10 @@ class PostLLMOutputGuardProcessor(FrameProcessor):
             fallback=self._get_caller_lang(),
         )
         blocked, safe_text = sanitize_assistant_output(text, lang=reply_lang)
+        # Only a deterministic tool result may announce a booking. An LLM
+        # sentence never proves a write or message delivery.
+        if re.search(r"\b(booked|confirmed|reserved|sent|scheduled|locked|delivered|ho gay[ia]|pakka)\b|कन्फर्म|बुक हो|भेज दिया|पक्का", safe_text, re.I):
+            safe_text = "कृपया बुकिंग की स्थिति स्टाफ से जाँच लें।" if reply_lang=="hi" else "Please verify the status with staff."
         target_locale = detect_tts_locale(safe_text, stt_lang=f"{reply_lang}-IN")
 
         if self._on_assistant_text:
@@ -302,8 +305,10 @@ class PostLLMOutputGuardProcessor(FrameProcessor):
 
 
 def _consent_text_for_tenant(tenant: dict) -> str:
-    privacy_mode = int(tenant.get("call_recording", 1) or 0) == 0
-    return DPDP_CONSENT_PRIVACY if privacy_mode else DPDP_CONSENT_STANDARD
+    from backend.privacy import reviewed_transfers
+    if reviewed_transfers():
+        return DPDP_CONSENT_PRIVACY + " प्रोसेसिंग भारत के बाहर भी हो सकती है। Processing may occur outside India."
+    return DPDP_CONSENT_PRIVACY
 
 
 def warmup_pipeline():
@@ -339,7 +344,7 @@ def warmup_pipeline():
         print(f"[warmup] Non-fatal warmup error: {e}")
 
 
-def _record_dpdp_consent(call_id: str | None, tenant_id: str | None):
+def _record_notice(call_id: str | None, tenant_id: str | None):
     url = os.getenv("SUPABASE_URL", "").strip()
     key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
     if not url or not key or not call_id:
@@ -347,7 +352,7 @@ def _record_dpdp_consent(call_id: str | None, tenant_id: str | None):
     try:
         from supabase import create_client
         sb = create_client(url, key)
-        sb.table("calls").update({"dpdp_consent_at": datetime.now(timezone.utc).isoformat()}).eq("id", call_id).execute()
+        sb.table("calls").update({"notice_at": datetime.now(timezone.utc).isoformat()}).eq("id", call_id).eq("tenant_id",tenant_id).execute()
     except Exception:
         pass
 
@@ -361,6 +366,7 @@ async def run_agent(
     use_voicelink_serializer: bool = False,
 ):
     """Main real-time Pipecat + VoiceLink voice pipeline per inbound call."""
+    tenant = {**tenant, "_caller":caller_number, "_can_transfer":use_voicelink_serializer}
     tenant_id = tenant.get("id")
     primary_lang = "hi" if str(tenant.get("primary_language", "")).lower() in ("hindi", "hi", "hinglish") else "en"
     primary_locale = "hi-IN" if primary_lang == "hi" else "en-IN"
@@ -443,7 +449,7 @@ async def run_agent(
                 asyncio.create_task(_fallback_end())
 
         class DPDPConsentProcessor(FrameProcessor):
-            """Queues Frame-1 bilingual DPDP consent followed immediately by a warm greeting synced into LLMContext."""
+            """Queues an opening bilingual notice followed immediately by a warm greeting synced into LLMContext."""
 
             def __init__(self):
                 super().__init__()
@@ -454,7 +460,7 @@ async def run_agent(
                 await self.push_frame(frame, direction)
                 if isinstance(frame, StartFrame) and not self._sent:
                     self._sent = True
-                    _record_dpdp_consent(call_id, tenant_id)
+                    await asyncio.to_thread(_record_notice,call_id,tenant_id)
                     transcript_turns.append(f"Agent: {consent_text}")
                     transcript_turns.append(f"Agent: {greeting_text}")
 
@@ -491,9 +497,9 @@ async def run_agent(
                     err_msg = str(getattr(frame, "error", "") or "")
                     if "llm" in err_msg.lower() or "groq" in err_msg.lower() or "404" in err_msg.lower() or "completion" in err_msg.lower():
                         apology = (
-                            "माफ़ कीजिए, अभी थोड़ी तकनीकी समस्या आ रही है। हमारी टीम आपको जल्द ही वापस कॉल करेगी।"
+                            "माफ़ कीजिए, अभी थोड़ी तकनीकी समस्या आ रही है। कृपया फिर कोशिश करें।"
                             if state["caller_lang"] == "hi"
-                            else "I am sorry, we hit a brief technical issue. Our clinic team will call you back shortly."
+                            else "I am sorry, we hit a brief technical issue. Please try again or contact staff."
                         )
                         target_locale = "hi-IN" if state["caller_lang"] == "hi" else "en-IN"
                         if target_locale != state["current_tts_locale"]:
@@ -598,9 +604,23 @@ async def run_agent(
                     call_id=call_id,
                     tenant=tenant,
                 )
+                if _name == "book_appointment":
+                    hi = state["caller_lang"] == "hi"
+                    if res.get("ok") and res.get("confirmed"):
+                        when = datetime.fromisoformat(res["datetime"]).strftime("%d %B, %I:%M %p")
+                        line = f"{when} पर आपकी बुकिंग पक्की है।" if hi else f"Your appointment is confirmed for {when} India time."
+                    elif res.get("ok"):
+                        line = "स्टाफ से पुष्टि बाकी है।" if hi else "Staff still need to confirm the request."
+                    else:
+                        line = "बुकिंग की पुष्टि नहीं हुई। कृपया स्टाफ से जाँच लें।" if hi else "I cannot confirm that slot. Please check with staff."
+                    await tool_params.result_callback({"ok":res.get("ok",False),"confirmed":res.get("confirmed",False)},
+                        properties=FunctionCallResultProperties(run_llm=False))
+                    transcript_turns.append(f"Agent: {line}")
+                    await task_holder["task"].queue_frame(TTSSpeakFrame(text=line,append_to_context=True))
+                    return
                 if isinstance(res, dict) and res.get("_action") == "transfer":
                     target = str(res.get("target") or "").strip()
-                    public_res = {k: v for k, v in res.items() if not k.startswith("_")}
+                    public_res = {k: v for k, v in res.items() if not k.startswith("_") and k!="target"}
                     await tool_params.result_callback(
                         public_res,
                         properties=FunctionCallResultProperties(run_llm=False),
@@ -608,7 +628,7 @@ async def run_agent(
                     notice = (
                         "मैं अभी आपकी कॉल हमारी टीम को ट्रांसफर कर रही हूँ, कृपया लाइन पर बने रहें।"
                         if state["caller_lang"] == "hi"
-                        else "Transferring you to our clinic team now, please hold."
+                        else "I will try to connect you with our team now, please hold."
                     )
                     notice_locale = "hi-IN" if state["caller_lang"] == "hi" else "en-IN"
                     transcript_turns.append(f"Agent: {notice}")
@@ -635,7 +655,7 @@ async def run_agent(
                             else "Thank you for calling. Goodbye!"
                         )
                     reason = str(res.get("reason") or "end_call")
-                    public_res = {k: v for k, v in res.items() if not k.startswith("_")}
+                    public_res = {k: v for k, v in res.items() if not k.startswith("_") and k!="target"}
                     await tool_params.result_callback(
                         public_res,
                         properties=FunctionCallResultProperties(run_llm=False),
@@ -764,13 +784,17 @@ async def run_agent(
             )
         return
 
+    if use_voicelink_serializer:
+        # Never try a JSON demo conversation on a real carrier media stream.
+        await websocket.close(code=1011,reason="Voice pipeline unavailable")
+        return
     # Fallback text/JSON websocket loop when live speech/LLM keys aren't configured
     lang_detector = LanguageDetector()
-    _record_dpdp_consent(call_id, tenant_id)
+    await asyncio.to_thread(_record_notice,call_id,tenant_id)
     business_name = tenant.get("business_name") or tenant.get("name") or "our desk"
     greeting = f"{consent_text} {greeting_text}"
     transcript_turns.append(f"Agent: {greeting}")
-    await websocket.send_json({"type": "agent_response", "text": greeting, "dpdp_consent": True})
+    await websocket.send_json({"type": "agent_response", "text": greeting, "notice_given": True})
 
     try:
         while True:

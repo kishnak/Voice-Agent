@@ -26,9 +26,8 @@ INSTRUCTIONS:
 
 AVAILABLE ACTIONS (use the matching tool when appropriate):
 - book_appointment(date, time, service, caller_name, caller_phone)
-- send_sms(phone, message)
-- send_email(email, subject, body)
-- lookup_contact(phone)
+- check_slots(date) before booking. Only confirm on tool success. Never claim message delivery.
+- lookup_contact() for a returning caller hint
 - escalate_to_human()
 ${callerName ? `\nCaller name on record: ${callerName}.` : ''}
 

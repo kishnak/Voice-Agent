@@ -10,7 +10,7 @@ def _caller_phone_status(caller_number: str | None) -> str:
     digits = "".join(c for c in raw if c.isdigit())
     if not raw or raw.lower() in ("unknown", "none", "n/a", "na") or len(digits) < 10:
         return "MISSING (not available from caller ID — you MUST ask the caller for their 10-digit mobile number before calling book_appointment)"
-    return f"{raw} (VERIFIED from caller ID)"
+    return "ON FILE. Use CALLER_ID as caller_phone. This does not verify identity."
 
 
 async def build_system_prompt(tenant: dict, caller_number: str = "unknown", kb_context: str = "") -> str:
@@ -54,10 +54,10 @@ CONVERSATION & VOICE CALL RULES:
 5. UNVERIFIED BUSINESS DETAILS: Only use "Let me have our clinic team confirm that with you" for genuine clinic/business policy or pricing details absent from BUSINESS INFORMATION above — never for clinical questions or off-topic requests.
 6. IST TIME & EMERGENCY HOURS CLARITY: Always compare requests against the current IST time ({ist_display}). When stating emergency desk windows (e.g. 9 AM to 2 PM) after hours, state the exact window clearly (e.g. "Our clinic is closed after 8 PM and our emergency desk runs from 9 AM to 2 PM; I can book the earliest slot tomorrow morning") rather than confusingly saying "before 2 PM".
 7. BOOKING PHONE ENFORCEMENT & HONEST CONFIRMATIONS:
-   - You MUST have a valid 10-digit mobile number before calling `book_appointment`. If Caller phone status is MISSING, ask the caller for their 10-digit mobile number first, confirm it clearly, and never pass "unknown".
-   - Report tool results strictly honestly: ONLY say an SMS or WhatsApp confirmation was sent if the tool result explicitly returns `whatsapp_sent: true` or `sms_sent: true` or `sent: true`. Otherwise confirm verbally that the appointment is booked without claiming a text message was sent.
+   - Use CALLER_ID if on file. Otherwise you need a valid mobile number before calling `book_appointment`. If Caller phone status is MISSING, ask the caller for their 10-digit mobile number first, confirm it clearly, and never pass "unknown".
+   - Read check_slots before booking. Get explicit agreement on the exact time. The booking tool announces its own result. Never independently claim a reservation or delivery. For changes or cancellations request staff verification.
 8. HONEST ESCALATION & CLEAN HANGUP:
-   - Call `escalate_to_human` ONLY for genuine emergencies or when the caller asks to speak with clinic staff about a real clinic matter. Only say "I am transferring you right now" if the tool returns `live_transfer_initiated: true`; if `live_transfer_available: false`, honestly tell them our team has been notified for a callback.
+   - Escalate staff requests. A requested transfer is not a connected call. Only report a saved request if callback_logged is true. Never promise a callback time or message delivery.
    - When the caller asks to disconnect, cut the call, hang up, or finishes saying goodbye ("cut kar do", "disconnect", "bye"), say one brief warm closing and call `end_call`.
 9. ASR CLARIFICATION: Phone speech recognition can mishear domain words (e.g., "braces" as "versus", "aligners" as "liners", "scaling" as "selling"). If a word sounds out of place for a clinic call, gently confirm in one short question (e.g., "Did you mean braces?").
 10. SPOKEN STYLE FOR TTS:

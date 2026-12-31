@@ -85,7 +85,7 @@ router.post('/:id/deletion-request', async (req, res, next) => {
     await db.insert('events', {
       tenant_id: req.tenant.id,
       type: 'deletion_requested',
-      message: `DPDP recording deletion requested for call ${call.id.slice(0, 8)}`,
+      message: `Call erasure requested for call ${call.id.slice(0, 8)}`,
     });
     res.status(201).json({ request });
   } catch (err) {
@@ -114,6 +114,7 @@ router.post('/simulate/:id/message', simulateRateLimit, async (req, res, next) =
   try {
     const call = await db.getById('calls', req.params.id);
     if (!call || call.tenant_id !== req.tenant.id) return res.status(404).json({ error: 'Call not found' });
+    if(!call.simulated || call.status!=='in-progress')return res.sendStatus(409);
     const text = String(req.body?.text || '').trim();
     if (!text) return res.status(400).json({ error: 'Message text required' });
     const out = await handleTurn(req.tenant, call, text);
@@ -130,6 +131,7 @@ router.post('/simulate/:id/end', async (req, res, next) => {
   try {
     const call = await db.getById('calls', req.params.id);
     if (!call || call.tenant_id !== req.tenant.id) return res.status(404).json({ error: 'Call not found' });
+    if(!call.simulated || call.status!=='in-progress')return res.sendStatus(409);
     const updated = await endCall(req.tenant, call, { durationSec: req.body?.durationSec });
     res.json({ call: updated });
   } catch (err) {

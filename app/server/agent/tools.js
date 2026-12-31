@@ -1,10 +1,5 @@
-// server/agent/tools.js — function-calling tools (blueprint Part 5) + executors.
-// Each executor performs the real side effect (DB write + integration call +
-// activity event) and returns a short string that is fed back to the LLM.
 import { db } from '../db/store.js';
-import { bookAppointment as calBook } from '../services/integrations/calcom.js';
-import { sendSms as msg91Sms } from '../services/integrations/msg91.js';
-import { sendEmail as resendEmail } from '../services/integrations/resend.js';
+import { slots, localTime, mobile, writeBooking } from '../services/booking.js';
 
 export const toolSchemas = [
   {
@@ -28,119 +23,74 @@ export const toolSchemas = [
   {
     type: 'function',
     function: {
-      name: 'send_sms',
-      description: 'Send an SMS to the caller with information they requested.',
-      parameters: {
-        type: 'object',
-        properties: { phone: { type: 'string' }, message: { type: 'string' } },
-        required: ['phone', 'message'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'send_email',
-      description: 'Email the caller information they requested.',
-      parameters: {
-        type: 'object',
-        properties: { email: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' } },
-        required: ['email', 'body'],
-      },
+      name: 'check_slots',
+      description: 'Read available half-hour slots before booking. Date in IST.',
+      parameters: { type: 'object', properties: { date: { type: 'string' } }, required: ['date'] },
     },
   },
   {
     type: 'function',
     function: {
       name: 'lookup_contact',
-      description: "Look up a caller's existing record by phone number.",
-      parameters: {
-        type: 'object',
-        properties: { phone: { type: 'string' } },
-        required: ['phone'],
-      },
+      description: 'Check whether this caller has contacted us before.',
+      parameters: { type: 'object', properties: {} },
     },
   },
   {
     type: 'function',
     function: {
       name: 'escalate_to_human',
-      description: 'Transfer the call to a human agent when the caller is upset or you cannot help.',
-      parameters: { type: 'object', properties: {} },
+      description: 'Log a staff review with context.',
+      parameters: { type: 'object', properties: { reason: { type: 'string' } } },
     },
   },
 ];
 
-async function upsertContact(tenantId, { phone, name, email }) {
-  const existing = phone ? (await db.select('contacts', { where: { tenant_id: tenantId, phone } }))[0] : null;
-  if (existing) {
-    return db.update('contacts', existing.id, {
-      name: name || existing.name,
-      email: email || existing.email,
-      last_called: new Date().toISOString(),
-    });
-  }
-  return db.insert('contacts', { tenant_id: tenantId, phone: phone || '', name: name || '', email: email || '', notes: '', last_called: new Date().toISOString() });
-}
-
-const logEvent = (tenantId, type, message, meta) => db.insert('events', { tenant_id: tenantId, type, message, meta: meta || null });
-
-/**
- * Execute a tool call. Returns a short human-readable result string.
- * @param {string} name
- * @param {object} args
- * @param {{tenant:object, call:object}} ctx
- */
-export async function executeTool(name, args = {}, ctx = {}) {
-  const { tenant, call } = ctx;
+export async function executeTool(name, args = {}, { tenant: t, call } = {}) {
+  const phone = mobile(call?.caller_number);
   try {
-    switch (name) {
-      case 'book_appointment': {
-        const phone = args.caller_phone || call?.caller_number || '';
-        const contact = await upsertContact(tenant.id, { phone, name: args.caller_name });
-        const datetime = toDateTime(args.date, args.time);
-        const cal = await calBook({ datetime, service: args.service, name: args.caller_name, phone });
-        await db.insert('appointments', {
-          tenant_id: tenant.id,
-          contact_id: contact?.id || null,
-          call_id: call?.id || null,
-          datetime,
-          service: args.service || 'Consultation',
-          status: 'confirmed',
-          cal_event_id: cal.eventId,
-        });
-        await logEvent(tenant.id, 'appointment', `Booked: ${args.service || 'Consultation'} (${args.caller_name})`, { datetime });
-        return `Booked ${args.service || 'consultation'} for ${args.caller_name} on ${args.date} at ${args.time}.`;
-      }
-      case 'send_sms': {
-        await msg91Sms({ to: args.phone, message: args.message });
-        await logEvent(tenant.id, 'sms', `SMS sent to ${args.phone}`, { message: args.message });
-        return `SMS sent to ${args.phone}.`;
-      }
-      case 'send_email': {
-        await resendEmail({ to: args.email, subject: args.subject || `Info from ${tenant.name}`, text: args.body });
-        await logEvent(tenant.id, 'email', `Email sent to ${args.email}`, { subject: args.subject });
-        return `Email sent to ${args.email}.`;
-      }
-      case 'lookup_contact': {
-        const c = (await db.select('contacts', { where: { tenant_id: tenant.id, phone: args.phone } }))[0];
-        return c ? `Found ${c.name || 'caller'} — notes: ${c.notes || 'none'}.` : 'No prior record for this number.';
-      }
-      case 'escalate_to_human': {
-        if (call?.id) await db.update('calls', call.id, { escalated: true });
-        await logEvent(tenant.id, 'escalation', 'Call escalated to a human agent');
-        return `Escalated to a human agent${tenant.escalation_number ? ` at ${tenant.escalation_number}` : ''}.`;
-      }
-      default:
-        return `Unknown tool: ${name}`;
+    if (!call || call.tenant_id !== t.id) return 'Request unavailable.';
+    if (name === 'check_slots') {
+      const open = await slots(t, args.date);
+      return (
+        'Open slots IST: ' +
+        open.map((x) => new Date(Date.parse(x) + 19800000).toISOString().slice(11, 16)).join(', ')
+      );
     }
-  } catch (err) {
-    return `Tool ${name} failed: ${err.message}`;
+    if (name === 'book_appointment') {
+      if (call.simulated && db.supabase) return 'Simulation only. No booking created.';
+      if (!phone || (args.caller_phone && mobile(args.caller_phone) !== phone))
+        return 'Cannot verify phone. Ask for staff assistance.';
+      const date = localTime(args.date, args.time);
+      const a = await writeBooking(t, {
+        call_id: call.id,
+        phone,
+        name: args.caller_name,
+        service: args.service,
+        request_key: call.id + ':' + date,
+        datetime: date,
+        status: 'confirmed',
+      });
+      return a.status === 'confirmed'
+        ? 'Appointment confirmed for ' + args.date + ' at ' + args.time + ' IST.'
+        : 'Appointment pending staff review.';
+    }
+    if (name === 'lookup_contact' && phone) {
+      const [c] = await db.select('contacts', { where: { tenant_id: t.id, phone } });
+      return c
+        ? 'Returning caller. Verify identity before discussing any previous request.'
+        : 'No previous contact matched.';
+    }
+    if (name === 'escalate_to_human') {
+      await db.update('calls', call.id, {
+        escalated: true,
+        transfer_state: 'review',
+        handover_context: String(args.reason || 'Staff requested').slice(0, 150),
+      });
+      return 'Staff review requested. No live transfer on this channel.';
+    }
+    return 'Action unavailable.';
+  } catch {
+    return 'Unable to verify the action. Please ask staff to check.';
   }
-}
-
-function toDateTime(date, time) {
-  const t = /^\d{1,2}:\d{2}$/.test(String(time)) ? time : '10:00';
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? date : new Date().toISOString().slice(0, 10);
-  return new Date(`${d}T${t}:00`).toISOString();
 }

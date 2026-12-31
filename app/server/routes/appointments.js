@@ -4,12 +4,17 @@ import { db } from '../db/store.js';
 import { authRequired } from '../middleware/authRequired.js';
 import { loadTenant, tenantRequired } from '../middleware/tenant.js';
 
+import { slots, writeBooking } from '../services/booking.js';
 const router = Router();
 router.use(authRequired, loadTenant, tenantRequired);
 
 router.get('/', async (req, res, next) => {
   try {
-    const appts = await db.select('appointments', { where: { tenant_id: req.tenant.id }, order: 'datetime', dir: 'asc' });
+    const appts = await db.select('appointments', {
+      where: { tenant_id: req.tenant.id },
+      order: 'datetime',
+      dir: 'asc',
+    });
     // hydrate contact names
     const contacts = await db.select('contacts', { where: { tenant_id: req.tenant.id } });
     const byId = Object.fromEntries(contacts.map((c) => [c.id, c]));
@@ -19,34 +24,53 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+router.get('/slots', async (req, res, next) => {
+  try {
+    res.json({ slots: await slots(req.tenant, req.query.date) });
+  } catch (e) {
+    next(e);
+  }
+});
 router.post('/', async (req, res, next) => {
   try {
-    const { contact_id, datetime, service, status, notes } = req.body || {};
-    if (!datetime) return res.status(400).json({ error: 'Date and time required' });
-    const appt = await db.insert('appointments', {
-      tenant_id: req.tenant.id,
-      contact_id: contact_id || null,
+    const {
       datetime,
-      service: service || 'General Consultation',
-      status: status || 'confirmed',
-      notes: notes || '',
+      contact_id,
+      call_id,
+      name,
+      phone,
+      service,
+      request_key,
+      status = 'confirmed',
+    } = req.body || {};
+    const appointment = await writeBooking(req.tenant, {
+      datetime,
+      contact_id,
+      call_id,
+      name,
+      phone,
+      service,
+      request_key,
+      status,
     });
-    res.status(201).json({ appointment: appt });
-  } catch (err) {
-    next(err);
+    res.status(201).json({ appointment });
+  } catch (e) {
+    next(e);
   }
 });
-
 router.patch('/:id', async (req, res, next) => {
   try {
-    const a = await db.getById('appointments', req.params.id);
-    if (!a || a.tenant_id !== req.tenant.id) return res.status(404).json({ error: 'Not found' });
-    const patch = {};
-    for (const k of ['datetime', 'service', 'status']) if (k in (req.body || {})) patch[k] = req.body[k];
-    res.json({ appointment: await db.update('appointments', a.id, patch) });
-  } catch (err) {
-    next(err);
+    const { datetime, status = 'confirmed', version, paid_inr } = req.body || {};
+    const appointment = await writeBooking(req.tenant, {
+      id: req.params.id,
+      datetime,
+      status,
+      version,
+      paid_inr,
+    });
+    res.json({ appointment });
+  } catch (e) {
+    next(e);
   }
 });
-
 export default router;

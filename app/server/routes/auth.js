@@ -12,6 +12,7 @@ router.post('/signup', async (req, res, next) => {
     if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
     if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
+    if (req.body.terms_version !== '2026-12-31') return res.status(400).json({error:'Please review the current terms and privacy notice.'});
     const existing = (await db.select('users', { where: { email: String(email).toLowerCase() } }))[0];
     if (existing) return res.status(409).json({ error: 'An account with that email already exists' });
 
@@ -19,7 +20,7 @@ router.post('/signup', async (req, res, next) => {
       email: String(email).toLowerCase(),
       password_hash: hashPassword(password),
       name: name || '',
-      role: 'owner',
+      role: 'owner', terms_version: req.body.terms_version, terms_at: new Date().toISOString(),
     });
     const token = signToken({ sub: user.id, role: user.role });
     res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });

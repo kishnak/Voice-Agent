@@ -108,7 +108,7 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
             await run_agent(ws, tenant, caller_number="9876543210")
 
         sent_payloads = [c.args[0] for c in ws.send_json.call_args_list]
-        self.assertTrue(sent_payloads[0]["dpdp_consent"])
+        self.assertTrue(sent_payloads[0]["notice_given"])
         self.assertIn("Apollo Dental Clinic", sent_payloads[0]["text"])
         self.assertTrue(sent_payloads[1]["emergency"])
         self.assertIn("108", sent_payloads[1]["text"])
@@ -213,13 +213,16 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
         task = PipelineTask(Pipeline([proc, sink]), params=PipelineParams(audio_in_sample_rate=16000, audio_out_sample_rate=16000))
         runner = PipelineRunner(handle_sigint=False)
 
+        pre_end_texts = []
         async def _drive():
             await task.queue_frame(LLMFullResponseStartFrame())
             await task.queue_frame(TextFrame(text="Dental cleaning costs ₹1,200. "))
-            await asyncio.sleep(0.05)
+            for _ in range(200):
+                if any(isinstance(f, TextFrame) for f, _ in sink.frames): break
+                await asyncio.sleep(0.01)
             # First sentence MUST stream downstream BEFORE LLMFullResponseEndFrame arrives
-            pre_end_texts = [f.text for f, _ in sink.frames if isinstance(f, TextFrame)]
-            self.assertEqual(pre_end_texts, ["Dental cleaning costs 1200 rupees."])
+            pre_end_texts[:] = [f.text for f, _ in sink.frames if isinstance(f, TextFrame)]
+
 
             # Second sentence switches to Hindi mid-reply -> closes turn, emits TTSUpdateSettingsFrame, reopens turn
             await task.queue_frame(TextFrame(text="क्या आप अपॉइंटमेंट बुक करना चाहेंगे?"))
@@ -227,6 +230,7 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
             await task.stop_when_done()
 
         await asyncio.gather(runner.run(task), _drive())
+        self.assertEqual(pre_end_texts, ["Dental cleaning costs 1200 rupees."])
 
         updates = [f for f, _ in sink.frames if isinstance(f, TTSUpdateSettingsFrame)]
         self.assertEqual(len(updates), 1)
@@ -400,57 +404,54 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
     # 5. Booking Phone Enforcement, Honest Confirmations, IST Time
     # ------------------------------------------------------------------
     async def test_book_appointment_phone_enforcement_and_honest_messaging(self):
-        for bad_phone in ("unknown", "", "123456789", "0000000000"):
-            res = await execute_tool(
-                "book_appointment",
-                {"date": "2026-12-04", "time": "17:00", "service": "Braces", "caller_name": "Krishna", "caller_phone": bad_phone},
-            )
-            self.assertFalse(res["ok"])
-            self.assertTrue(res["needs_phone"])
-
-        with patch.dict(os.environ, {"MSG91_AUTH_KEY": "", "MSG91_WHATSAPP_NUMBER": "", "RESEND_API_KEY": ""}, clear=False), \
-             patch("agent.tools._get_supabase", return_value=None):
-            res_ok = await execute_tool(
-                "book_appointment",
-                {"date": "2026-12-04", "time": "17:00", "service": "Braces", "caller_name": "Krishna", "caller_phone": "9876543210"},
-            )
-            self.assertTrue(res_ok["ok"])
-            self.assertFalse(res_ok["whatsapp_sent"])
-            self.assertFalse(res_ok["sms_sent"])
-            self.assertEqual(res_ok["datetime"], "2026-12-04T17:00:00+05:30")
-
-            sms_res = await execute_tool("send_sms", {"phone": "9876543210", "message": "Confirmed"})
-            self.assertFalse(sms_res["ok"])
-            self.assertFalse(sms_res["sent"])
-
-            email_res = await execute_tool("send_email", {"email": "a@b.com", "subject": "Hi", "body": "Test"})
-            self.assertFalse(email_res["ok"])
-            self.assertFalse(email_res["sent"])
-
-        # Mock MSG91 HTTP 500 failure -> whatsapp_sent/sms_sent MUST stay False
-        fail_resp = MagicMock(is_success=False, status_code=500, text="Server error")
-        ok_resp = MagicMock(is_success=True, status_code=200, text="ok")
-        mock_client = MagicMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
-        mock_client.post = AsyncMock(side_effect=[fail_resp, ok_resp])
-
-        with patch.dict(os.environ, {"MSG91_AUTH_KEY": "k", "MSG91_SMS_TEMPLATE_ID": "tpl_1"}, clear=False), \
-             patch("agent.tools.httpx.AsyncClient", return_value=mock_client), \
-             patch("agent.tools._get_supabase", return_value=None):
-            sms_fail = await execute_tool("send_sms", {"phone": "9876543210", "message": "Hi"})
-            self.assertFalse(sms_fail["ok"])
-            self.assertFalse(sms_fail["sent"])
-
-            sms_pass = await execute_tool("send_sms", {"phone": "9876543210", "message": "Hi"})
-            self.assertTrue(sms_pass["ok"])
-            self.assertTrue(sms_pass["sent"])
+        args = dict(date="2099-10-11", time="17:00", caller_name="Test", caller_phone="CALLER_ID")
+        tenant = {"_caller":"+919876543210"}
+        async def book(t=tenant, **overrides):
+            return await execute_tool("book_appointment", {**args, **overrides}, "tenant", "call", t)
+        with patch("agent.tools._get_supabase", return_value=None):
+            self.assertFalse((await book())["ok"])
+            self.assertFalse((await execute_tool("send_sms", {}))["sent"])
+        db = MagicMock()
+        with patch("agent.tools._get_supabase", return_value=db):
+            for invalid in [dict(caller_phone="unknown"),dict(caller_phone="9876543211"),dict(date=""), dict(time="25:00"),dict(date="2020-01-01")]:
+                self.assertFalse((await book(**invalid))["ok"])
+            db.rpc.assert_not_called()
+            rpc = db.rpc.return_value.execute
+            rpc.side_effect = TimeoutError()
+            self.assertFalse((await book())["ok"])
+            rpc.side_effect = None
+            rpc.return_value.data = {"id":"a","tenant_id":"other","status":"confirmed"}
+            self.assertFalse((await book())["ok"])
+            rpc.return_value.data["tenant_id"]="tenant"
+            result = await book()
+            self.assertTrue(result["confirmed"])
+            self.assertFalse(result["whatsapp_sent"] or result["sms_sent"])
+            self.assertEqual(db.rpc.call_args.args[1]["p_input"]["phone"],"919876543210")
+            rpc.return_value.data["status"]="pending"
+            self.assertFalse((await book({},caller_phone="9876543210"))["confirmed"])
 
     def test_iso_datetime_uses_ist(self):
-        expected_ist_date = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d")
-        iso = _iso_datetime("", "17:00")
-        self.assertTrue(iso.startswith(expected_ist_date))
-        self.assertTrue(iso.endswith("+05:30"))
+        with self.assertRaises(ValueError):
+            _iso_datetime("", "17:00")
+        self.assertEqual(_iso_datetime("2099-10-11","17:00"), "2099-10-11T17:00:00+05:30")
+
+    def test_cross_border_gates_and_transfer_loop(self):
+        from backend.privacy import processing_ready, provider_key
+        from agent.tools import transfer_target
+        from agent.prompt_builder import _caller_phone_status
+        with patch.dict(os.environ,dict(PROCESSORS_REVIEWED="true", SUPABASE_INDIA_VERIFIED="true", CARRIER_RECORDING_OFF="true", SUPABASE_URL="example", SUPABASE_SERVICE_ROLE_KEY="s", RUNTIME_COUNTRY="IN", GROQ_API_KEY="g"),clear=True):
+            self.assertTrue(processing_ready())
+            self.assertEqual(provider_key("GROQ_API_KEY"),"")
+            os.environ["RENDER"]="true"
+            self.assertFalse(processing_ready())
+            os.environ["PROCESSING_POLICY"]="reviewed_international"
+            self.assertFalse(processing_ready())
+            os.environ["TRANSFER_REVIEWED"]="true"
+            self.assertTrue(processing_ready())
+            self.assertEqual(provider_key("GROQ_API_KEY"),"g")
+        self.assertNotIn("9876543210", _caller_phone_status("9876543210"))
+        for key in ("_caller","phone_number","public_business_number"):
+            self.assertIsNone(transfer_target({key:"9876543210","escalation_number":"+919876543210"}))
 
     # ------------------------------------------------------------------
     # 6. Strict 3-Layer Guardrails (Clinical, Indirect Remedies, Off-Topic)
@@ -504,20 +505,20 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
                 {"reason": "Caller wants to speak to clinic manager"},
                 tenant={},
             )
-            self.assertTrue(no_num["ok"])
+            self.assertFalse(no_num["ok"])
             self.assertFalse(no_num["live_transfer_available"])
-            self.assertTrue(no_num["callback_logged"])
+            self.assertFalse(no_num["callback_logged"])
             self.assertNotIn("_action", no_num)
 
             with_num = await execute_tool(
                 "escalate_to_human",
                 {"reason": "Caller wants to speak to clinic manager"},
-                tenant={"escalation_number": "+919811112222"},
+                tenant={"_can_transfer":True,"escalation_number": "+919811112222"},
             )
             self.assertTrue(with_num["ok"])
             self.assertEqual(with_num["_action"], "transfer")
             self.assertEqual(with_num["target"], "+919811112222")
-            self.assertTrue(with_num["live_transfer_initiated"])
+            self.assertTrue(with_num["transfer_requested"])
 
             end_res = await execute_tool("end_call", {"reason": "caller said cut kar do", "closing_message": "Namaste!"})
             self.assertTrue(end_res["ok"])
@@ -547,8 +548,9 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
             s_llm = get_llm()
             self.assertEqual(s_llm._settings.model, "sarvam-105b")
 
-        with patch.dict(os.environ, {"USE_SARVAM_LLM": "0", "GROQ_API_KEY": "g", "GROQ_MODEL": "openai/gpt-oss-20b"}, clear=False):
-            g_llm = get_llm()
+        with patch.dict(os.environ, {"USE_SARVAM_LLM": "0", "PROCESSING_POLICY":"reviewed_international", "TRANSFER_REVIEWED":"true", "GROQ_API_KEY": "g", "GROQ_MODEL": "openai/gpt-oss-20b"}, clear=False):
+            with patch("agent.fallback_chain._get_accessible_groq_models", return_value={"openai/gpt-oss-20b"}):
+                g_llm = get_llm()
             self.assertEqual(g_llm._settings.model, "openai/gpt-oss-20b")
 
         fields = _extract_voicelink_start_fields({
@@ -573,6 +575,31 @@ class VoiceAndGuardrailsTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(mock_ret.call_args.kwargs["top_k"], 10)
         self.assertIn("doctors", mock_ret.call_args.kwargs["query"])
         self.assertIn("emergency", mock_ret.call_args.kwargs["query"])
+
+
+
+
+
+class CarrierPermissions(unittest.TestCase):
+    def test_operator_mapping_and_permission_gate(self):
+        from backend.privacy import carrier_ready, permission_required, permission_reference
+        t = dict(id="tenant",phone_number="+911100000001",kyc_status="approved",subscription_status="active")
+        with patch.dict(os.environ,{},clear=True):
+            self.assertFalse(carrier_ready(t))
+            os.environ["VERIFIED_DIDS_JSON"]='{"tenant":"1100000001"}'
+            self.assertTrue(carrier_ready(t))
+            self.assertFalse(carrier_ready({**t,"kyc_status":"pending","internal_test_sandbox":True}))
+            self.assertFalse(carrier_ready({**t,"escalation_number":"1100000001"}))
+            self.assertFalse(carrier_ready({**t,"subscription_status":"cancelled"}))
+            os.environ["VERIFIED_DIDS_JSON"]='{"tenant":"1100000001","duplicate":"+911100000001"}'
+            self.assertFalse(carrier_ready(t))
+            self.assertFalse(permission_required())
+            os.environ["PROCESSING_POLICY"]="reviewed_international"
+            os.environ["TRANSFER_REVIEWED"]="true"
+            self.assertTrue(permission_required())
+            for invalid in ("",None,123456789, "permission", "919876543210", "true"):
+                self.assertIsNone(permission_reference(invalid))
+            self.assertEqual(permission_reference("perm_example_1234"),"perm_example_1234")
 
 
 if __name__ == "__main__":

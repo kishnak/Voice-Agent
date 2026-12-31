@@ -110,8 +110,7 @@ class VoiceLinkService:
         }
         if client_id is not None:
             payload["client_id"] = client_id
-        if call_recording is not None:
-            payload["call_recording"] = int(call_recording)
+        payload["call_recording"] = 0
         return await self._request("POST", "/v1/call-routing/create", json_body=payload)
 
     async def register_call_event_webhook(

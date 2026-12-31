@@ -11,7 +11,7 @@ const forceReal = ['0', 'false', 'no'].includes(val('MOCK_MODE').toLowerCase());
 
 // Which providers have credentials configured?
 const configured = {
-  supabase: has('SUPABASE_URL', 'SUPABASE_KEY'),
+  supabase: has('SUPABASE_URL') && (has('SUPABASE_SERVICE_ROLE_KEY') || has('SUPABASE_KEY')),
   groq: has('GROQ_API_KEY'),
   openai: has('OPENAI_API_KEY'),
   deepgram: has('DEEPGRAM_API_KEY'),
@@ -32,7 +32,17 @@ const configured = {
 };
 
 /** Is the real implementation active for this provider? */
+export const reviewedTransfers=()=>val('PROCESSING_POLICY')==='reviewed_international' && val('TRANSFER_REVIEWED')==='true';
+export const processingReady=()=>isLocalMockDev() || (
+  ['PROCESSORS_REVIEWED','SUPABASE_INDIA_VERIFIED','CARRIER_RECORDING_OFF'].every(k=>val(k)==='true') &&
+  has('SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY') && !forceMock &&
+  (reviewedTransfers() || ((!val('PROCESSING_POLICY')||val('PROCESSING_POLICY')==='india_only') && val('RUNTIME_COUNTRY')==='IN' && !val('RENDER')))
+);
 export function isReal(name) {
+  if (['calcom','resend','msg91','r2'].includes(name)) return false;
+  if (['groq','openai','deepgram','elevenlabs','gemini','twilio'].includes(name)&&!reviewedTransfers()) return false;
+  if (name==='azureSpeech' && !['centralindia','southindia','westindia'].includes(val('AZURE_SPEECH_REGION')))return false;
+  if (name==='vertex' && !['asia-south1','asia-south2'].includes(val('VERTEX_LOCATION')))return false;
   if (forceMock) return false;
   if (forceReal && name in configured) return configured[name]; // still needs creds
   return !!configured[name];
@@ -67,8 +77,8 @@ export const PLANS = {
     features: [
       '300 inbound AI minutes/mo (₹8/min overage)',
       '1 concurrent voice channel + 1 Bridge DID (BYOC ready)',
-      '24/7 AI reception & appointment booking',
-      'Standard (2-yr Mumbai audio) or Privacy (transcript-only) mode',
+      'Inbound AI reception and optional internal calendar',
+      'Transcript review with audio archiving disabled',
       'Mon–Fri 9 AM–7 PM IST support (24h off-day response)',
     ],
   },
@@ -85,8 +95,8 @@ export const PLANS = {
     features: [
       '800 inbound AI minutes/mo (₹8/min overage)',
       '2 concurrent voice channels + 1 Dedicated DID (BYOC ready)',
-      'CRM sync + WhatsApp & SMS appointment confirmations',
-      'Standard (2-yr Mumbai audio) or Privacy (transcript-only) mode',
+      'Optional contact export and opt-in WhatsApp updates',
+      'Transcript review with audio archiving disabled',
       'Mon–Fri 9 AM–7 PM IST support (24h off-day response)',
     ],
   },
@@ -103,8 +113,8 @@ export const PLANS = {
     features: [
       '2,000 inbound AI minutes/mo (₹8/min overage)',
       '4 concurrent voice channels + 2 Dedicated DIDs',
-      'Multi-clinic workspace, white-label & webhook API',
-      'Standard (2-yr Mumbai audio) or Privacy (transcript-only) mode',
+      'Partner branding and workspace usage overview',
+      'Transcript review with audio archiving disabled',
       'Mon–Fri 9 AM–7 PM IST priority onboarding (24h off-day response)',
     ],
   },
@@ -136,6 +146,9 @@ const rawJwtSecret = val('JWT_SECRET');
 const isProdEnv = val('NODE_ENV') === 'production';
 
 export function assertSecureConfig() {
+  if ((isProdEnv || isReal('supabase')) && !processingReady()) {
+    throw new Error('Processing policy not verified. See README before accepting customer data.');
+  }
   const requiresStrongSecret = isProdEnv || isReal('supabase');
   if (
     requiresStrongSecret &&
@@ -213,8 +226,8 @@ export const config = {
   },
   sarvam: {
     key: val('SARVAM_API_KEY'),
-    sttModel: val('SARVAM_STT_MODEL') || 'saaras:v2',
-    llmModel: val('SARVAM_LLM_MODEL') || 'sarvam-m',
+    sttModel: val('SARVAM_STT_MODEL') || 'saaras:v3',
+    llmModel: val('SARVAM_LLM_MODEL') || 'sarvam-105b',
     ttsVoice: val('SARVAM_TTS_VOICE') || 'priya',
     ttsModel: val('SARVAM_TTS_MODEL') || 'bulbul:v3',
   },
