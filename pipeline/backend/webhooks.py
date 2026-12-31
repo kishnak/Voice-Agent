@@ -52,7 +52,7 @@ async def call_start_webhook(request: Request):
     return {
         "status": "ok",
         "action": "connect_websocket",
-        "consent": "Namaste, yeh call appointment booking aur quality ke liye record ki jaa rahi hai. Sehmat na hone par aap call kaat sakte hain. This call may be recorded for booking and quality.",
+        "notice": "AI reception. Speech is processed and text saved for enquiries and bookings. Ask for staff at any time.",
         "caller": caller,
         "to": to_number,
     }

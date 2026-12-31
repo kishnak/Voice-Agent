@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { db } from '../db/store.js';
 import { PLANS, COST_PER_MIN_INR, OVERAGE_INR_PER_MIN, TAX_CONFIG, modeSummary, config, isReal } from '../config.js';
 import { authRequired, adminRequired } from '../middleware/authRequired.js';
-import { releaseVoiceLinkDid, releaseVoiceLinkChannel } from '../services/telephony.js';
+import { routeReady, releaseVoiceLinkDid, releaseVoiceLinkChannel } from '../services/telephony.js';
 import { deleteRecording } from '../services/integrations/r2.js';
 import { getTelephonyHealth, runWatchdogCheck } from '../services/watchdog.js';
 
@@ -147,6 +147,7 @@ router.post('/tenants/:id/toggle-live', async (req, res, next) => {
     const tenant = await db.getById('tenants', id);
     if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
 
+    if(!tenant.is_live&&!routeReady(tenant))return res.status(409).json({error:'Verified carrier route and active approved account required.'});
     const updated = await db.update('tenants', id, { is_live: !tenant.is_live });
     res.json({ ok: true, tenant: updated });
   } catch (err) {
@@ -354,6 +355,7 @@ router.post('/tenants/:id/kyc', async (req, res, next) => {
     } else if (action === 'bfsi_160_verified') {
       patch = { bfsi_160_verified: bfsi_160_verified === true };
     } else if (action === 'internal_test_sandbox') {
+      if(db.supabase)return res.status(409).json({error:'Test override disabled for live databases.'});
       patch = { internal_test_sandbox: internal_test_sandbox === true };
     } else {
       return res.status(400).json({ error: 'action must be one of: approve, reject, bfsi_160_verified, internal_test_sandbox' });
@@ -454,7 +456,7 @@ router.get('/deletion-requests', async (req, res, next) => {
               recording_url: call.recording_url,
               recording_key: call.recording_key,
               deleted_audio_at: call.deleted_audio_at,
-              dpdp_consent_at: call.dpdp_consent_at,
+              notice_at: call.notice_at,
             }
           : null,
       });
@@ -479,6 +481,11 @@ router.post('/deletion-requests/:id/approve', async (req, res, next) => {
       });
     }
 
+    if(db.supabase){
+      const {error}=await db.supabase.rpc('reception_scrub',{p_tenant:call.tenant_id,p_call:call.id,p_actor:req.user.id,p_request:reqRow.id});
+      if(error)return res.status(409).json({error:'Review holds, prior media removal, active delivery and pending request first.'});
+      return res.json({ok:true,request:await db.getById('deletion_requests',reqRow.id),call:await db.getById('calls',call.id)});
+    }
     const s3Key =
       call.recording_key ||
       (typeof call.recording_url === 'string' && call.recording_url.startsWith('mock://recordings/')
@@ -491,7 +498,7 @@ router.post('/deletion-requests/:id/approve', async (req, res, next) => {
     }
 
     const nowIso = new Date().toISOString();
-    // Preserve CDR metadata (started_at, duration_sec, dpdp_consent_at, status) for 730-day compliance;
+    // Preserve CDR metadata (started_at, duration_sec, dpdp_consent_at, status) for mock data;
     // scrub recording + caller PII + transcript body.
     const updatedCall = await db.update('calls', call.id, {
       recording_url: null,
@@ -515,7 +522,7 @@ router.post('/deletion-requests/:id/approve', async (req, res, next) => {
       action: 'audio_deleted',
       performed_by: req.user.id,
       s3_key: s3Key,
-      note: `Admin approved DPDP erasure (CDR preserved for 730 days). S3 deletion: ${JSON.stringify(deletionResult)}`,
+      note: `Admin approved DPDP erasure (mock CDR retained). S3 deletion: ${JSON.stringify(deletionResult)}`,
     });
 
     res.json({ ok: true, request: updatedRequest, call: updatedCall, deletionResult });

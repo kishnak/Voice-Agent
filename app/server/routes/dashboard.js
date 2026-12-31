@@ -11,7 +11,7 @@ router.use(authRequired, loadTenant, tenantRequired);
 router.get('/', async (req, res, next) => {
   try {
     const t = req.tenant;
-    const calls = await db.select('calls', { where: { tenant_id: t.id } });
+    const calls = (await db.select('calls', { where: { tenant_id: t.id } })).filter(c=>!db.supabase||!c.simulated);
     const completed = calls.filter((c) => c.status === 'completed');
     const events = await db.select('events', { where: { tenant_id: t.id }, order: 'created_at', dir: 'desc', limit: 12 });
     const appts = await db.select('appointments', { where: { tenant_id: t.id } });

@@ -25,7 +25,7 @@ export default function CallDetail() {
       toast(
         res.alreadyPending
           ? 'Deletion request is already queued for admin review.'
-          : 'DPDP recording deletion request submitted to Admin.',
+          : 'Call erasure request submitted to Admin.',
         'ok'
       );
       load();
@@ -56,16 +56,17 @@ export default function CallDetail() {
                 LEGAL HOLD
               </span>
             )}
-            {call.dpdp_consent_at && (
+            {call.permission_ref && <span className="text-xs text-teal-300">Carrier permission reference on file · verify scope at source</span>}
+            {call.notice_at && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
                 <ShieldCheck className="w-3 h-3" />
-                DPDP Consent: {new Date(call.dpdp_consent_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                AI notice initiated: {new Date(call.notice_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
           </div>
         </div>
 
-        {/* Request-Only DPDP Recording Deletion Action */}
+        {/* Request-Only Call Deletion Action */}
         <div className="flex flex-col items-start sm:items-end gap-1.5">
           {call.legal_hold ? (
             <div className="px-3 py-2 rounded-xl bg-rose-950/50 border border-rose-500/30 text-xs text-rose-200 flex items-center gap-2">
@@ -88,7 +89,7 @@ export default function CallDetail() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-500/40 text-xs font-semibold text-slate-200 hover:text-rose-200 transition-all"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>{busy ? 'Submitting…' : 'Request Recording Deletion'}</span>
+              <span>{busy ? 'Submitting…' : 'Request call erasure'}</span>
             </button>
           )}
           <span className="text-[10px] font-mono text-slate-500">

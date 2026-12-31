@@ -1,3 +1,4 @@
+from backend.privacy import provider_key
 import os
 
 STT_PRIORITY = {
@@ -160,8 +161,8 @@ def _normalize_keyterms(keyterms: list[str] | None) -> list[str]:
 
 def get_stt(lang: str = "en", keyterms: list[str] | None = None):
     """Return primary configured STT service (Sarvam Saaras auto HI/EN/Hinglish first, Deepgram fallback)."""
-    sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
-    deepgram_key = os.getenv("DEEPGRAM_API_KEY", "").strip()
+    sarvam_key = provider_key("SARVAM_API_KEY")
+    deepgram_key = provider_key("DEEPGRAM_API_KEY")
 
     if sarvam_key:
         try:
@@ -250,11 +251,11 @@ def get_tts(lang: str = "en", voice: str | None = None):
       3. Sarvam Bulbul v3 (India-resident, natural Indian English + Hindi/Hinglish) for BOTH `en` and `hi`
       4. Azure AI Speech (centralindia) with explicit locale -> Deepgram Aura -> ElevenLabs emergency fallback
     """
-    sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
-    azure_key = os.getenv("AZURE_SPEECH_KEY", "").strip()
+    sarvam_key = provider_key("SARVAM_API_KEY")
+    azure_key = provider_key("AZURE_SPEECH_KEY")
     azure_region = os.getenv("AZURE_SPEECH_REGION", "centralindia").strip()
-    deepgram_key = os.getenv("DEEPGRAM_API_KEY", "").strip()
-    elevenlabs_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    deepgram_key = provider_key("DEEPGRAM_API_KEY")
+    elevenlabs_key = provider_key("ELEVENLABS_API_KEY")
 
     explicit_provider = _is_explicit_non_sarvam_voice(voice)
 
@@ -349,8 +350,8 @@ def _build_groq_llm(groq_key: str):
 
 def get_llm():
     """Return configured LLM service (Groq default or valid Sarvam LLM when opted in)."""
-    sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    sarvam_key = provider_key("SARVAM_API_KEY")
+    groq_key = provider_key("GROQ_API_KEY")
 
     if sarvam_key and os.getenv("USE_SARVAM_LLM", "").strip().lower() in ("1", "true", "yes"):
         try:

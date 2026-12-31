@@ -14,6 +14,7 @@ import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from backend.privacy import processing_ready, carrier_ready, assigned_did, permission_required, permission_reference
 from backend.webhooks import router as webhooks_router
 from backend.retention import purge_expired_recordings
 from backend.rag import retrieve_relevant_chunks
@@ -120,7 +121,9 @@ def verify_ws_token(websocket: WebSocket, expected_tenant_id: str | None = None)
         payload = json.loads(base64.urlsafe_b64decode(b64 + pad).decode())
         if payload.get("exp", 0) < int(time.time()):
             return False
-        if expected_tenant_id and payload.get("tid") and payload.get("tid") != expected_tenant_id:
+        if payload.get("cid") and payload.get("cid") != websocket.query_params.get("call_id"):
+            return False
+        if not payload.get("tid") or payload.get("tid") != expected_tenant_id:
             return False
         return True
     except Exception:
@@ -161,16 +164,17 @@ def _lookup_tenant_by_id(tenant_id: str) -> dict | None:
 def _lookup_tenant_by_did(did: str) -> dict | None:
     sb = _get_supabase()
     wanted = _digits(did)
-    if not sb or not wanted:
+    if not sb or len(wanted) < 10:
         return None
     try:
-        res = sb.table("tenants").select("*").execute()
-        for t in res.data or []:
-            td = _digits(t.get("phone_number"))
-            if td and (td == wanted or td.endswith(wanted[-10:]) or wanted.endswith(td[-10:])):
-                return t
-        return None
-    except Exception:
+        # Look up the signed carrier destination without scanning other businesses.
+        routes=json.loads(os.getenv("VERIFIED_DIDS_JSON","{}"))
+        tenant_id=next((k for k in routes if assigned_did(k)==wanted[-10:]), None)
+        if not tenant_id:
+            return None
+        t=_lookup_tenant_by_id(tenant_id)
+        return t if t and _digits(t.get("phone_number"))[-10:]==wanted[-10:] else None
+    except (ValueError,TypeError):
         return None
 
 
@@ -181,12 +185,12 @@ def _is_quota_exhausted(tenant: dict) -> bool:
 
 
 def _is_kyc_or_sandbox_allowed(tenant: dict) -> bool:
-    return tenant.get("kyc_status") == "approved" or bool(tenant.get("internal_test_sandbox"))
+    return carrier_ready(tenant) or (is_local_mock_mode() and bool(tenant.get("internal_test_sandbox")))
 
 
 app = FastAPI(
     title="KishnaxAI Voice Agent Pipecat Pipeline",
-    description="Inbound-only real-time audio streaming microservice (India-resident Sarvam + Azure/Vertex + VoiceLink).",
+    description="Inbound real-time reception with configurable processing policy.",
     version="1.2.0",
 )
 
@@ -203,6 +207,10 @@ app.include_router(webhooks_router)
 
 @app.on_event("startup")
 async def _startup_warmup():
+    if not processing_ready():
+        raise RuntimeError("Processing review required. See README.")
+    if not is_local_mock_mode() and (not _ws_secret() or not os.getenv("VOICELINK_WEBHOOK_SECRET")):
+        raise RuntimeError("VoiceLink webhook and media authentication required")
     asyncio.create_task(asyncio.to_thread(warmup_pipeline))
 
 
@@ -253,23 +261,32 @@ async def voicelink_inbound_call(request: Request):
             "message": "Monthly call minute limit reached. Please contact our desk directly.",
         }
 
+    if not call_id and not is_local_mock_mode():
+        raise HTTPException(status_code=400, detail="Carrier call ID required")
+    reference = permission_reference(body.get("permissionRef"))
+    if permission_required() and not reference:
+        raise HTTPException(status_code=403,detail="Use staff route. Pre-call permission reference required.")
     # Persist in-progress call row so post-call webhook can correlate callId
     sb = _get_supabase()
-    db_call_id = call_id
+    db_call_id = None
     if sb:
         try:
             ins = sb.table("calls").insert({
                 "tenant_id": tenant["id"],
                 "caller_number": caller_number,
+                "permission_ref": reference,
                 "voicelink_call_id": call_id or None,
                 "started_at": datetime.now(timezone.utc).isoformat(),
-                "dpdp_consent_at": datetime.now(timezone.utc).isoformat(),
                 "status": "in-progress",
             }).execute()
             if ins.data:
                 db_call_id = ins.data[0]["id"]
-        except Exception as e:
-            print(f"[voicelink.inbound] Failed to insert call row: {e}")
+        except Exception:
+            previous=sb.table("calls").select("id,status,caller_number,permission_ref").eq("tenant_id",tenant["id"]).eq("voicelink_call_id",call_id).limit(1).execute().data
+            if previous and previous[0]["status"]=="in-progress" and previous[0]["caller_number"]==caller_number and previous[0].get("permission_ref")==reference:
+                db_call_id=previous[0]["id"]
+    if not db_call_id and not is_local_mock_mode():
+        raise HTTPException(status_code=503,detail="Call persistence unavailable")
 
     base_url = os.getenv("PUBLIC_BASE_URL", "http://localhost:8001").rstrip("/")
     ws_base = base_url.replace("https://", "wss://").replace("http://", "ws://")
@@ -294,6 +311,8 @@ async def voicelink_call_status(request: Request):
     call_id = body.get("callId") or body.get("call_id") or ""
     did = body.get("callerId") or body.get("toNumber") or body.get("to") or ""
     caller_number = body.get("customerNumber") or body.get("fromNumber") or body.get("from") or body.get("caller") or "unknown"
+    if not call_id:
+        raise HTTPException(status_code=400,detail="Call ID required")
     duration_sec = int(body.get("durationSeconds") or body.get("duration") or 0)
     recording_url = body.get("recordingUrl") or body.get("recording_url")
 
@@ -303,6 +322,7 @@ async def voicelink_call_status(request: Request):
 
     sb = _get_supabase()
     db_call_id = call_id
+    missed = str(body.get("status") or body.get("callStatus") or "").lower() in {"missed","busy","no-answer","no_answer","failed"}
     if sb and call_id:
         q = sb.table("calls").select("id").eq("tenant_id", tenant["id"])
         if _is_uuid(call_id):
@@ -310,10 +330,16 @@ async def voicelink_call_status(request: Request):
         else:
             q = q.eq("voicelink_call_id", call_id)
         match = q.limit(1).execute()
+        if not match.data and missed and tenant.get("is_live"):
+            match = sb.table("calls").insert({"tenant_id":tenant["id"],"caller_number":caller_number,
+                "voicelink_call_id":call_id,"started_at":datetime.now(timezone.utc).isoformat(),
+                "missed":True,"status":"completed"}).execute()
         if not match.data and not is_local_mock_mode():
             raise HTTPException(status_code=404, detail="Call ID not recognized for tenant")
         if match.data:
             db_call_id = match.data[0]["id"]
+            if missed:
+                sb.table("calls").update({"missed":True}).eq("tenant_id",tenant["id"]).eq("id",db_call_id).execute()
 
     res = await handle_call_end(
         call_id=db_call_id,
@@ -395,17 +421,31 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
         tenant = _lookup_tenant_by_did(resolved_did)
 
     if not tenant:
-        print(f"[vl-ws] Rejected: tenant not resolved for did={resolved_did!r} tenant_id={resolved_tenant_id!r}")
+        print("[vl-ws] tenant not resolved")
         await websocket.close(code=1008, reason="Tenant not resolved for DID")
         return
 
-    if not _is_kyc_or_sandbox_allowed(tenant) or _is_quota_exhausted(tenant):
+    if not tenant.get("is_live") or not _is_kyc_or_sandbox_allowed(tenant) or _is_quota_exhausted(tenant):
         print(f"[vl-ws] Rejected: tenant {tenant.get('id')} kyc_status={tenant.get('kyc_status')} sandbox={tenant.get('internal_test_sandbox')} quota_exhausted={_is_quota_exhausted(tenant)}")
         await websocket.close(code=1008, reason="Quota exhausted or KYC required")
         return
 
-    # Ensure Static Bot calls create an in-progress call row so DPDP consent & post-call update persist
+    if resolved_did and _digits(resolved_did)[-10:] != _digits(tenant.get("phone_number"))[-10:]:
+        await websocket.close(code=1008,reason="DID mismatch")
+        return
+    # Bind the caller number to the persisted carrier event, never to a URL hint.
+    if call_id and not is_local_mock_mode():
+        sb=_get_supabase()
+        known=sb.table("calls").select("caller_number,permission_ref").eq("tenant_id",tenant["id"]).eq("id",call_id).eq("status","in-progress").eq("simulated",False).limit(1).execute().data if sb and _is_uuid(call_id) else []
+        if not known or (permission_required() and not known[0].get("permission_ref")):
+            await websocket.close(code=1008,reason="Call not active")
+            return
+        resolved_caller=known[0].get("caller_number") or "unknown"
+    # Static bot sessions need a durable call row too.
     db_call_id = call_id or None
+    if not db_call_id and permission_required():
+        await websocket.close(code=1008, reason="Use a permission-gated carrier route")
+        return
     if not db_call_id:
         sb = _get_supabase()
         if sb:
@@ -415,14 +455,16 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
                     "caller_number": resolved_caller,
                     "voicelink_call_id": resolved_vl_call_id or None,
                     "started_at": datetime.now(timezone.utc).isoformat(),
-                    "dpdp_consent_at": datetime.now(timezone.utc).isoformat(),
                     "status": "in-progress",
                 }).execute()
                 if ins.data:
                     db_call_id = ins.data[0]["id"]
             except Exception as e:
-                print(f"[vl-ws] Failed to create static call row: {e}")
+                print("[vl-ws] operation failed")
 
+    if not db_call_id and not is_local_mock_mode():
+        await websocket.close(code=1011, reason="Call persistence unavailable")
+        return
     ws_for_pipeline = _ReplayWebSocket(websocket, buffered_msgs) if buffered_msgs else websocket
     kb_context = await _load_tenant_kb_context(tenant["id"])
     try:
@@ -437,7 +479,7 @@ async def voicelink_websocket(websocket: WebSocket, tenant_id: str = "", call_id
     except WebSocketDisconnect:
         print(f"[vl-ws] Call disconnected for tenant {tenant['id']}")
     except Exception as e:
-        print(f"[vl-ws] Error in pipeline: {e}")
+        print("[vl-ws] operation failed")
         try:
             await websocket.close()
         except Exception:
@@ -451,7 +493,10 @@ async def call_websocket(websocket: WebSocket, tenant_id: str, caller: str = "un
         await websocket.close(code=1008, reason="Unauthorized")
         return
 
-    tenant = _lookup_tenant_by_id(tenant_id) or (_lookup_tenant_by_did(did) if did else None)
+    if permission_required() and not is_local_mock_mode():
+        await websocket.close(code=1008, reason="Use the authenticated carrier route")
+        return
+    tenant = _lookup_tenant_by_id(tenant_id)
     if not tenant:
         if is_local_mock_mode():
             tenant = {"id": tenant_id, "business_name": "Tenant Workspace", "agent_name": "Riya", "primary_language": "English", "hours": "9am-7pm Mon-Sat"}
@@ -459,7 +504,7 @@ async def call_websocket(websocket: WebSocket, tenant_id: str, caller: str = "un
             await websocket.close(code=1008, reason="Tenant not found")
             return
 
-    if not is_local_mock_mode() and (_is_quota_exhausted(tenant) or not _is_kyc_or_sandbox_allowed(tenant)):
+    if not is_local_mock_mode() and (not tenant.get("is_live") or _is_quota_exhausted(tenant) or not _is_kyc_or_sandbox_allowed(tenant)):
         await websocket.close(code=1008, reason="Quota exhausted or KYC required")
         return
 
@@ -471,7 +516,7 @@ async def call_websocket(websocket: WebSocket, tenant_id: str, caller: str = "un
     except WebSocketDisconnect:
         print(f"[ws] Call disconnected for tenant {tenant['id']}")
     except Exception as e:
-        print(f"[ws] Error in call pipeline: {e}")
+        print("[ws] operation failed")
         try:
             await websocket.close()
         except Exception:

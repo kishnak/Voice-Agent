@@ -38,7 +38,7 @@ export async function ingestDocument(tenantId, text, sourceFile = 'pasted-text')
     if (db.mode === 'supabase' && db.supabase) {
       const { data, error } = await db.supabase
         .from('knowledge_chunks')
-        .insert({ tenant_id: tenantId, content, embedding: toPgVector(embedding), source_file: sourceFile })
+        .insert({ tenant_id: tenantId, content, embedding: useVectorDb() ? toPgVector(embedding) : null, source_file: sourceFile })
         .select()
         .single();
       if (error) throw new Error(`[rag.ingest] ${error.message}`);
@@ -68,7 +68,7 @@ export async function retrieve(tenantId, query, k = 5) {
   // In-JS cosine over stored chunks (mock DB, or Supabase without OpenAI).
   const chunks = await db.select('knowledge_chunks', { where: { tenant_id: tenantId } });
   return chunks
-    .map((c) => ({ content: c.content, source_file: c.source_file, score: cosine(qv, parseVec(c.embedding)) }))
+    .map((c) => ({ content: c.content, source_file: c.source_file, score: cosine(qv, !isReal('openai') ? hashEmbed(c.content) : parseVec(c.embedding)) }))
     .filter((c) => c.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, k);

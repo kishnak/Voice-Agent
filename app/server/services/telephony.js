@@ -11,33 +11,25 @@ function safeStrEqual(a, b) {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
-/** Provision a new phone number / bridge DID for a tenant. */
-export async function provisionNumber({ areaCode = '80', isBfsi = false } = {}) {
-  if (isReal('voicelink')) {
-    return {
-      provider: 'voicelink',
-      number: `+91 ${areaCode} ${rand(4)} ${rand(4)}`,
-      series: isBfsi ? '160' : 'standard',
-      note: isBfsi ? 'BFSI 160-series request queued via /v1/reseller/did-purchase-request' : 'VoiceLink DID allocation ready',
-    };
-  }
-  if (isReal('exotel')) {
-    return { provider: 'exotel', number: `+91 ${areaCode} ${rand(4)} ${rand(4)}`, note: 'stub — implement Exotel number purchase' };
-  }
-  if (isReal('twilio')) {
-    const auth = Buffer.from(`${config.twilio.sid}:${config.twilio.token}`).toString('base64');
-    const res = await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${config.twilio.sid}/AvailablePhoneNumbers/IN/Local.json?limit=1`,
-      { headers: { authorization: `Basic ${auth}` } }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      const num = data.available_phone_numbers?.[0]?.phone_number;
-      if (num) return { provider: 'twilio', number: num };
-    }
-    return { provider: 'twilio', number: `+91 ${areaCode} ${rand(4)} ${rand(4)}` };
-  }
-  return { provider: 'mock', number: `+91 ${areaCode} ${rand(4)} ${rand(4)}` };
+// Map a carrier-assigned DID. Generating an example number is confined to local tests.
+const numberKey = s => String(s||'').replace(/[\s()+-]/g,'').replace(/^(?:91|0)(?=\d{10}$)/,'');
+export function carrierNumber(id, routes=JSON.parse(process.env.VERIFIED_DIDS_JSON||'{}')){
+  const key=numberKey(routes?.[id]);
+  if(!/^[1-9]\d{9}$/.test(key) || Object.values(routes).filter(n=>numberKey(n)===key).length!==1)return null;
+  return '+91'+key;
+}
+export function routeReady(t){
+  if(isLocalMockDev())return true;
+  const did=carrierNumber(t.id);
+  return Boolean(did && t.kyc_status==='approved' && t.subscription_status==='active' &&
+    (!t.is_bfsi||t.bfsi_160_verified) && numberKey(t.phone_number)===numberKey(did) &&
+    ![t.escalation_number,t.public_business_number].some(s=>numberKey(s)===numberKey(did)));
+}
+export async function provisionNumber({tenantId, areaCode='80'}={}){
+  if(isLocalMockDev())return {provider:'mock',number:'+91 '+areaCode+' '+rand(4)+' '+rand(4)};
+  const number=carrierNumber(tenantId);
+  if(!number)throw Object.assign(Error('A unique, verified carrier allocation is required.'),{status:409});
+  return {provider:'verified carrier',number};
 }
 
 /**
@@ -80,24 +72,11 @@ export function verifyWebhook({ provider, signature, authHeader, url, params, bo
 
 /** BYOC: Conditional Call Forwarding instructions for Indian GSM carriers. */
 export function sipForwardingInstructions(slug, bridgeDid = '') {
-  const host = config.publicBaseUrl.replace(/^https?:\/\//, '');
-  const didClean = String(bridgeDid || '<YOUR_BRIDGE_DID>').replace(/\s+/g, '');
-  return {
-    bridgeDid: bridgeDid || null,
-    sipUri: `sip:${slug}@${host}`,
-    conditionalCodes: {
-      noAnswer: `*61*${didClean}#`,
-      busy: `*67*${didClean}#`,
-      unreachable: `*62*${didClean}#`,
-      cancelAll: '##002#',
-    },
-    steps: [
-      `Dial *61*${didClean}# (No Answer), *67*${didClean}# (Busy), and *62*${didClean}# (Unreachable) from your primary Airtel / Jio / Vi / BSNL business SIM.`,
-      'WARNING: NEVER dial *21* (Unconditional Forward) if your Escalation Number points to the same phone — this causes an infinite call loop.',
-      'To turn off forwarding anytime, dial ##002# (or ##61#, ##67#, ##62# individually).',
-      'Keep your Bridge DID internal — always publish your normal business number on Google Maps and signage.',
-    ],
-  };
+  return {bridgeDid:bridgeDid||null,sipUri:null,steps:[
+     'Use your carrier’s official forwarding controls for busy, unreachable and unanswered calls.',
+     'Confirm the destination with your carrier. Keep a separate staff line that never forwards back.',
+     'Run a supervised test and confirm how to turn off the route with your carrier.'
+  ]};
 }
 
 const rand = (n) => String(Math.floor(Math.random() * 10 ** n)).padStart(n, '0');

@@ -1,3 +1,4 @@
+import VisitCalculator from '../components/VisitCalculator.jsx';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
@@ -39,15 +40,8 @@ const VERTICALS = [
     icon: Stethoscope,
     badge: 'HEALTHCARE',
     accentBg: 'bg-blue-50 text-blue-700 border-blue-200',
-    headline: 'Fill 30% More Appointment Slots & Stop Losing Patient Calls',
-    missedCost: '₹2,000–₹5,000 lost per missed call',
-    recoveryMonthly: '₹60,000–₹150,000 / month gain',
-    points: [
-      'Empty consultation slots due to missed patient calls eliminated',
-      'Automated WhatsApp appointment reminders cut no-shows by 40%',
-      'Saves 2 hours/day of receptionist manual follow-up phone time',
-      '100% DPDP Act 2023 compliant patient data confidentiality',
-    ],
+    headline: 'Handle appointment requests without asking for symptoms', missedCost: 'General consultation', recoveryMonthly: 'Attended visits',
+    points: ['Keep health and patient details out of FAQs', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'salons',
@@ -55,15 +49,8 @@ const VERTICALS = [
     icon: Scissors,
     badge: 'BEAUTY & WELLNESS',
     accentBg: 'bg-rose-50 text-rose-700 border-rose-200',
-    headline: 'Never Miss a Booking During Peak Weekend Styling Hours',
-    missedCost: '₹500–₹2,000 lost per missed call',
-    recoveryMonthly: '₹50,000–₹120,000 / month gain',
-    points: [
-      'Staff cannot answer calls while servicing clients; AI books them seamlessly',
-      'Intelligent upsell prompts ("Would you like to add a hair spa treatment?")',
-      'Reduces front-desk phone time by 80%',
-      'Real-time Google/Zoho calendar lock with automated token dispatch',
-    ],
+    headline: 'Offer a time for a visit', missedCost: 'Salon appointment', recoveryMonthly: 'Paid visits',
+    points: ['Confirm service length with staff', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'realestate',
@@ -71,15 +58,8 @@ const VERTICALS = [
     icon: Building2,
     badge: 'PROPERTY & BROKERAGE',
     accentBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    headline: 'Qualify High-Intent Buyers Before Booking Property Site Visits',
-    missedCost: '₹5,000–₹25,000 per lost hot lead',
-    recoveryMonthly: '₹100,000–₹350,000 / month gain',
-    points: [
-      'Filters tire-kickers by asking budget, location preference, and purchase timeline',
-      'Scores leads (HOT / WARM / COLD) and instantly notifies sales brokers',
-      'Schedules property visits directly onto agent calendar',
-      'Reduces lead follow-up cycle by 70%',
-    ],
+    headline: 'Route property enquiries to the right person', missedCost: 'Viewing request', recoveryMonthly: 'Completed viewings',
+    points: ['Keep property documents out of chat', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'coaching',
@@ -87,15 +67,8 @@ const VERTICALS = [
     icon: GraduationCap,
     badge: 'EDUCATION & EDTECH',
     accentBg: 'bg-amber-50 text-amber-800 border-amber-200',
-    headline: 'Handle 200+ Course Inquiries During Busy Class Hours',
-    missedCost: '₹2,000–₹10,000 per missed student',
-    recoveryMonthly: '₹80,000–₹200,000 / month gain',
-    points: [
-      'Handles high-volume admission season inquiry calls 24/7 without extra staff',
-      'Answers course fees, faculty qualifications, batch timings, and syllabus FAQs',
-      'Books demo classes and dispatches syllabus brochures on WhatsApp',
-      'Increases admission conversion rates by 25%',
-    ],
+    headline: 'Help adult learners plan a visit', missedCost: 'Course enquiry', recoveryMonthly: 'Attended meetings',
+    points: ['Route requests involving children to staff', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'qcommerce',
@@ -103,15 +76,8 @@ const VERTICALS = [
     icon: ShoppingBag,
     badge: 'E-COMMERCE & D2C',
     accentBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    headline: 'Confirm Cash-on-Delivery Orders & Slash Return-to-Origin (RTO)',
-    missedCost: '₹200–₹500 per cancelled order',
-    recoveryMonthly: '₹6,000–₹15,000 / day saved',
-    points: [
-      'Answers inbound COD order verification & delivery queries automatically in Hindi and English',
-      'Handles delivery rescheduling and address confirmation in real time',
-      'Answers order tracking and refund status without human agent queues',
-      'Scales inbound customer support seamlessly during festive sales',
-    ],
+    headline: 'Give shoppers a human contact', missedCost: 'Service enquiry', recoveryMonthly: 'Resolved enquiries',
+    points: ['Keep payments and card details out of calls', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'finance',
@@ -119,15 +85,8 @@ const VERTICALS = [
     icon: Landmark,
     badge: 'BANKING & NBFC',
     accentBg: 'bg-blue-50 text-blue-700 border-blue-200',
-    headline: 'Compliant Inbound Customer Reception with DLT 160-Series Readiness',
-    missedCost: 'Missed inbound loan & EMI queries',
-    recoveryMonthly: '24/7 compliant inbound support',
-    points: [
-      'Strictly inbound reception with DLT 160-series KYC gating for BFSI accounts',
-      'Full dispute, Legal Hold & complaint audit trails for regulatory inspections',
-      'Answers branch hours, document checklists & escalates disputes to staff',
-      'Reduces front-desk call wait overhead by 40%',
-    ],
+    headline: 'Review sector requirements before any pilot', missedCost: 'Public branch hours', recoveryMonthly: 'Correct routing',
+    points: ['Require approval before processing regulated data', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
   {
     id: 'insurance',
@@ -135,15 +94,8 @@ const VERTICALS = [
     icon: Shield,
     badge: 'INSURANCE',
     accentBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    headline: 'Handle Inbound Policy & Claim Queries 24/7 with Built-In Compliance',
-    missedCost: 'Lost inbound renewal & claim inquiries',
-    recoveryMonthly: '10–15% faster query resolution',
-    points: [
-      'Reads mandatory Frame-1 DPDP consent & routes callers to verified policy FAQs',
-      'Schedules advisor callbacks and dispatches policy checklist tickets on WhatsApp',
-      'Reduces claim desk phone wait times by 50%',
-      'Maintains encrypted CDR records and Legal Hold audit readiness',
-    ],
+    headline: 'Limit the desk to public information', missedCost: 'Office timings', recoveryMonthly: 'Staff handovers',
+    points: ['Exclude claims, policy details and financial advice', 'Test escalation when an answer is unclear', 'Review unresolved calls with the team'],
   },
 ];
 
@@ -156,7 +108,7 @@ const DEMO_TURNS = [
   { role: 'caller', text: '5:00 PM works great. Can you confirm the consultation charges?' },
   {
     role: 'assistant',
-    text: 'The consultation is ₹500. I have locked your slot for tomorrow at 5:00 PM and sent the confirmation ticket to your WhatsApp. See you tomorrow!',
+    text: 'The consultation is ₹500. Your appointment is booked for tomorrow at 5 PM. Ask our desk about optional WhatsApp reminders.',
   },
 ];
 
@@ -164,8 +116,8 @@ const WORKFLOW_STEPS = [
   {
     num: '01',
     tag: 'ANSWER',
-    title: 'Instant Pickup in 14 Languages',
-    desc: 'Answers within 1 second in your caller’s preferred language (Hindi, English, Hinglish, Tamil, and more) with zero hold queues.',
+    title: 'Inbound AI reception',
+    desc: 'Introduce the business and explain how the call is processed before handling the enquiry.',
     accentText: 'text-emerald-700',
     accentPill: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     topBar: 'bg-emerald-600',
@@ -174,7 +126,7 @@ const WORKFLOW_STEPS = [
     num: '02',
     tag: 'CONVERT',
     title: 'Lead Qualification & FAQs',
-    desc: 'Answers doctor fees, branch timings, and service pricing accurately while scoring caller intent (HOT / WARM / COLD).',
+    desc: 'Use business FAQs and surface high-priority leads for human review.',
     accentText: 'text-blue-700',
     accentPill: 'bg-blue-50 text-blue-800 border-blue-200',
     topBar: 'bg-blue-600',
@@ -183,7 +135,7 @@ const WORKFLOW_STEPS = [
     num: '03',
     tag: 'CLOSE',
     title: 'Calendar Slot Lock',
-    desc: 'Blocks confirmed appointments directly inside Google Calendar or your CRM with zero double-bookings or manual entry.',
+    desc: 'Check a shared IST calendar and reserve a free half-hour slot. External calendars stay separate.',
     accentText: 'text-indigo-700',
     accentPill: 'bg-indigo-50 text-indigo-800 border-indigo-200',
     topBar: 'bg-indigo-600',
@@ -191,8 +143,8 @@ const WORKFLOW_STEPS = [
   {
     num: '04',
     tag: 'FOLLOW-UP',
-    title: 'Instant WhatsApp Ticket',
-    desc: 'Dispatches an automated WhatsApp confirmation with Google Maps location and 1-click reschedule link to cut no-shows by 40%.',
+    title: 'Optional WhatsApp updates',
+    desc: 'Queue opted-in updates on a connected account and review delivery failures at the desk.',
     accentText: 'text-amber-800',
     accentPill: 'bg-amber-50 text-amber-800 border-amber-200',
     topBar: 'bg-amber-600',
@@ -202,20 +154,20 @@ const WORKFLOW_STEPS = [
 const FEATURE_CARDS = [
   {
     icon: PhoneCall,
-    title: '24/7 AI Receptionist',
-    desc: 'Answers calls at 3 AM, during surgical procedures, on weekends, and during festival spikes with zero hold time.',
+    title: 'Inbound receptionist',
+    desc: 'Handle routine enquiries during busy hours and review missed calls with your team.',
     badgeStyle: 'bg-blue-50 border-blue-200 text-blue-700',
   },
   {
     icon: Languages,
-    title: '14 Languages & Hinglish',
-    desc: 'Natural conversational code-switching tuned on Indian cellular audio with sub-600ms turn latency.',
+    title: 'Hindi, English and Hinglish',
+    desc: 'Test voice, accent and language switching with your own call scenarios.',
     badgeStyle: 'bg-emerald-50 border-emerald-200 text-emerald-700',
   },
   {
     icon: CalendarCheck,
-    title: 'Calendar Sync & Lock',
-    desc: 'Real-time slot checking and locking across Google Calendar, Outlook, Zoho, Calendly, and Salesforce.',
+    title: 'A shared calendar',
+    desc: 'View free slots, handle changes and track attendance with your reception staff.',
     badgeStyle: 'bg-indigo-50 border-indigo-200 text-indigo-700',
   },
   {
@@ -226,14 +178,14 @@ const FEATURE_CARDS = [
   },
   {
     icon: MessageSquare,
-    title: 'WhatsApp & SMS Dispatch',
-    desc: 'Instant appointment token, Google Maps directions, and 1-click reschedule links sent straight to caller WhatsApp.',
+    title: 'WhatsApp Business Platform',
+    desc: 'Connect an authorised number for FAQ replies, opt-in updates and handover requests.',
     badgeStyle: 'bg-rose-50 border-rose-200 text-rose-700',
   },
   {
     icon: ShieldCheck,
-    title: 'DPDP & Inbound Telecom Compliance',
-    desc: 'Primary India hosting, mandatory Frame-1 bilingual DPDP consent, 2-year CDR lock, and optional transcript-only Privacy Mode.',
+    title: 'Privacy controls',
+    desc: 'Review processing locations, notice records and erasure requests before going live.',
     badgeStyle: 'bg-slate-100 border-slate-300 text-slate-800',
   },
 ];
@@ -253,10 +205,6 @@ export default function Landing() {
   const [annualPricing, setAnnualPricing] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Interactive ROI Calculator State
-  const [calcCalls, setCalcCalls] = useState(30);
-  const [calcMissedRate, setCalcMissedRate] = useState(35);
-  const [calcTicket, setCalcTicket] = useState(1500);
 
   // Live Demo Player State
   const [demoStep, setDemoStep] = useState(0);
@@ -280,14 +228,6 @@ export default function Landing() {
     };
   }, []);
 
-  // ROI Math
-  const monthlyCalls = calcCalls * 26;
-  const missedCalls = Math.round(monthlyCalls * (calcMissedRate / 100));
-  const recoveredBookings = Math.round(missedCalls * 0.65);
-  const recoveredRevenue = recoveredBookings * calcTicket;
-  const subscriptionCost = 4999;
-  const netGain = recoveredRevenue - subscriptionCost;
-  const roiMultiplier = (recoveredRevenue / subscriptionCost).toFixed(1);
 
   const scheduleDemoTimeout = (fn, delay) => {
     const id = setTimeout(fn, delay);
@@ -493,7 +433,7 @@ export default function Landing() {
                     className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-[10px] sm:text-[11px] font-mono font-bold text-blue-800 max-w-full"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
-                    <span>50K+ CALLS/MO • 14 LANGUAGES • ₹0 SETUP</span>
+                    <span>INBOUND RECEPTION • HINDI + ENGLISH</span>
                   </motion.div>
 
                   <motion.h1
@@ -514,7 +454,7 @@ export default function Landing() {
                     transition={{ duration: 0.4, delay: 0.12 }}
                     className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl"
                   >
-                    Your inbound AI answering service working <strong className="text-slate-900">24/7 in 14 Indian languages</strong>. Answer every ring within 1 second, qualify leads, lock calendar slots, and dispatch WhatsApp tickets automatically.
+                    Answer routine questions in Hindi or English, book appointments and give staff a clear list of calls to review.
                   </motion.p>
 
                   <motion.div
@@ -550,20 +490,20 @@ export default function Landing() {
                   {/* Metrics Proof Strip */}
                   <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-200/80 font-mono">
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <dt className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">Monthly Calls</dt>
-                      <dd className="text-base font-extrabold text-slate-950 tabular-nums mt-0.5">50,000+</dd>
+                      <dt className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">Call type</dt>
+                      <dd className="text-base font-extrabold text-slate-950 tabular-nums mt-0.5">Inbound</dd>
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
                       <dt className="text-[10px] uppercase tracking-wide text-emerald-800 font-semibold">Languages</dt>
-                      <dd className="text-base font-extrabold text-emerald-800 mt-0.5">14 + Hinglish</dd>
+                      <dd className="text-base font-extrabold text-emerald-800 mt-0.5">Hindi + English</dd>
                     </div>
                     <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
-                      <dt className="text-[10px] uppercase tracking-wide text-amber-800 font-semibold">Go-Live Time</dt>
-                      <dd className="text-base font-extrabold text-amber-900 tabular-nums mt-0.5">&lt;24 Hours</dd>
+                      <dt className="text-[10px] uppercase tracking-wide text-amber-800 font-semibold">Calendar</dt>
+                      <dd className="text-base font-extrabold text-amber-900 tabular-nums mt-0.5">IST slots</dd>
                     </div>
                     <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
-                      <dt className="text-[10px] uppercase tracking-wide text-indigo-800 font-semibold">Compliance</dt>
-                      <dd className="text-base font-extrabold text-indigo-900 mt-0.5">DPDP &amp; TRAI</dd>
+                      <dt className="text-[10px] uppercase tracking-wide text-indigo-800 font-semibold">Follow-up</dt>
+                      <dd className="text-base font-extrabold text-indigo-900 mt-0.5">Opt-in</dd>
                     </div>
                   </dl>
                 </div>
@@ -646,7 +586,7 @@ export default function Landing() {
                         aria-label="Live simulated call transcript"
                       >
                         <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 uppercase font-bold tracking-wider">
-                          <span>Live Call Transcript</span>
+                          <span>Sample transcript</span>
                           <span className="tabular-nums">{demoStep + 1} / {DEMO_TURNS.length} turns</span>
                         </div>
                         {DEMO_TURNS.slice(0, demoStep + 1).map((turn, i) => (
@@ -684,7 +624,7 @@ export default function Landing() {
                             </span>
                           </div>
                           <span className="font-mono text-[10px] bg-emerald-700 text-white font-bold px-2 py-0.5 rounded shrink-0">
-                            DISPATCHED
+                            SIMULATION
                           </span>
                         </motion.div>
                       ) : (
@@ -716,10 +656,10 @@ export default function Landing() {
                 <span>The Call That Got Away</span>
               </div>
               <h2 id="problem-heading" className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 font-heading tracking-tight">
-                In India, Businesses Miss <span className="text-rose-700 tabular-nums">30%–50%</span> of Inbound Calls
+                What happens after a missed call?
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                You&apos;re busy with a patient, stuck in traffic, or handling another customer. When a phone rings unanswered, callers book your competitor — costing ₹2,000–₹10,000 in lost revenue on a single missed call.
+                Start with a single desk. Track each enquiry through booking, attendance and payment.
               </p>
             </div>
 
@@ -770,11 +710,11 @@ export default function Landing() {
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
                     <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-950">
-                      <span className="block text-[10px] uppercase text-rose-800 font-bold">Lost Revenue Per Missed Call</span>
+                      <span className="block text-[10px] uppercase text-rose-800 font-bold">Enquiry type</span>
                       <span className="font-bold text-sm tabular-nums mt-0.5 block">{selectedVertical.missedCost}</span>
                     </div>
                     <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
-                      <span className="block text-[10px] uppercase text-emerald-800 font-bold">Monthly Recovered Gain</span>
+                      <span className="block text-[10px] uppercase text-emerald-800 font-bold">What to measure</span>
                       <span className="font-bold text-sm tabular-nums mt-0.5 block">{selectedVertical.recoveryMonthly}</span>
                     </div>
                   </div>
@@ -783,7 +723,7 @@ export default function Landing() {
                 {/* Key Capabilities Checklist */}
                 <div className="lg:col-span-6 p-6 sm:p-7 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                   <div className="text-xs font-mono uppercase tracking-wider font-bold text-slate-500">
-                    What KishnaxAI Handles Automatically
+                    Suggested pilot checks
                   </div>
                   <ul className="space-y-3 text-sm text-slate-700">
                     {selectedVertical.points.map((p, idx) => (
@@ -798,7 +738,7 @@ export default function Landing() {
                       to="/demo"
                       className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold text-blue-700 hover:text-blue-800 ${FOCUS_RING}`}
                     >
-                      <span>Hear Live Voice Demo</span>
+                      <span>Hear a sample call</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -814,15 +754,15 @@ export default function Landing() {
             <div className="max-w-6xl mx-auto space-y-12">
               <div className="text-center max-w-2xl mx-auto space-y-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] font-mono font-bold uppercase tracking-wider">
-                  <span>Full Loop Automation</span>
+                  <span>Enquiry workflow</span>
                 </div>
                 <h2 id="workflow-heading" className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 font-heading tracking-tight">
                   One AI. Four Jobs.
                   <br />
-                  <span className="text-blue-600">Zero Missed Opportunities.</span>
+                  <span className="text-blue-600">One shared desk.</span>
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600">
-                  How KishnaxAI turns every incoming phone ring into a confirmed paying customer.
+                  Follow one enquiry from the first ring to a staff review.
                 </p>
               </div>
 
@@ -852,114 +792,7 @@ export default function Landing() {
           {/* ===================================================================== */}
           {/* SECTION 4: INTERACTIVE REVENUE RECOVERY CALCULATOR                    */}
           {/* ===================================================================== */}
-          <section id="calculator" aria-labelledby="calculator-heading" className="py-20 px-4 sm:px-6 max-w-5xl mx-auto space-y-10">
-            <div className="text-center max-w-xl mx-auto space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-mono font-bold uppercase tracking-wider">
-                <Calculator className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-                <span>Interactive ROI Simulator</span>
-              </div>
-              <h2 id="calculator-heading" className="text-3xl sm:text-4xl font-extrabold text-slate-950 font-heading tracking-tight">
-                How Much Revenue Are You Leaving on the Table?
-              </h2>
-              <p className="text-sm text-slate-600">
-                Move the sliders to calculate your monthly recovered profit after your plan fee.
-              </p>
-            </div>
-
-            <div className="p-6 sm:p-10 rounded-2xl bg-white border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-              {/* Slider Inputs */}
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline gap-2 text-xs font-mono">
-                    <label htmlFor="roi-calls" className="text-slate-700 font-bold">
-                      Daily Inbound Phone Calls
-                    </label>
-                    <span className="text-slate-950 font-extrabold tabular-nums">{calcCalls} calls / day</span>
-                  </div>
-                  <input
-                    id="roi-calls"
-                    type="range"
-                    min="5"
-                    max="150"
-                    value={calcCalls}
-                    onChange={(e) => setCalcCalls(Number(e.target.value))}
-                    className={`w-full h-2 accent-blue-600 cursor-pointer rounded-lg ${FOCUS_RING}`}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline gap-2 text-xs font-mono">
-                    <label htmlFor="roi-missed" className="text-slate-700 font-bold">
-                      Estimated Missed Call %
-                    </label>
-                    <span className="text-rose-700 font-extrabold tabular-nums">{calcMissedRate}% (India Avg: 35%)</span>
-                  </div>
-                  <input
-                    id="roi-missed"
-                    type="range"
-                    min="10"
-                    max="60"
-                    value={calcMissedRate}
-                    onChange={(e) => setCalcMissedRate(Number(e.target.value))}
-                    className={`w-full h-2 accent-rose-600 cursor-pointer rounded-lg ${FOCUS_RING}`}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-baseline gap-2 text-xs font-mono">
-                    <label htmlFor="roi-ticket" className="text-slate-700 font-bold">
-                      Average Consultation / Transaction
-                    </label>
-                    <span className="text-indigo-700 font-extrabold tabular-nums">₹{calcTicket.toLocaleString('en-IN')}</span>
-                  </div>
-                  <input
-                    id="roi-ticket"
-                    type="range"
-                    min="300"
-                    max="10000"
-                    step="100"
-                    value={calcTicket}
-                    onChange={(e) => setCalcTicket(Number(e.target.value))}
-                    className={`w-full h-2 accent-indigo-600 cursor-pointer rounded-lg ${FOCUS_RING}`}
-                  />
-                </div>
-              </div>
-
-              {/* Calculator Output Card */}
-              <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                <div className="grid grid-cols-2 gap-3 font-mono">
-                  <div className="p-3.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-slate-500 text-[10px] uppercase font-bold">Missed Calls / Mo</div>
-                    <div className="text-lg font-extrabold text-rose-700 tabular-nums mt-1">{missedCalls} calls</div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-white border border-slate-200">
-                    <div className="text-slate-500 text-[10px] uppercase font-bold">Recovered Slots</div>
-                    <div className="text-lg font-extrabold text-emerald-700 tabular-nums mt-1">{recoveredBookings} bookings</div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 font-mono">
-                  <div className="text-emerald-900 text-xs font-bold uppercase">Estimated Monthly Recovered Revenue</div>
-                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-950 tabular-nums mt-1">
-                    ₹{recoveredRevenue.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-xs text-slate-700 mt-1 tabular-nums">
-                    Net profit gain after Growth plan:{' '}
-                    <span className="text-emerald-800 font-bold">+₹{netGain.toLocaleString('en-IN')}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs font-mono text-slate-600 pt-2 border-t border-slate-200 tabular-nums">
-                  <span>
-                    ROI Multiplier: <strong className="text-blue-700 font-bold text-sm">{roiMultiplier}x</strong>
-                  </span>
-                  <span>
-                    Staff time saved: <strong className="text-slate-950 font-bold">~45 hrs/mo</strong>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
+          <VisitCalculator />
 
           {/* ===================================================================== */}
           {/* SECTION 5: CORE FEATURES ARCHITECTURAL GRID                           */}
@@ -973,7 +806,7 @@ export default function Landing() {
                 Features Built For Indian SMBs
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
-                From fluid Hindi-English code-switching to instant calendar blocking and DPDP compliance.
+                Test a busy slot, a missed call and a handover before launching.
               </p>
             </div>
 
@@ -1013,13 +846,13 @@ export default function Landing() {
             <div className="max-w-7xl mx-auto space-y-12">
               <div className="text-center max-w-2xl mx-auto space-y-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-mono font-bold uppercase tracking-wider">
-                  <span>No Hidden Charges</span>
+                  <span>Plans</span>
                 </div>
                 <h2 id="pricing-heading" className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 font-heading tracking-tight">
                   Simple Pricing. No Surprises.
                 </h2>
                 <p className="text-sm sm:text-base text-slate-600">
-                  Pay a flat monthly fee plus a small outcome fee only when your AI confirms an appointment.
+                  Plan for inbound minutes, overages and any connected provider fees.
                 </p>
 
                 {/* Accessible Annual / Monthly Switch */}
@@ -1051,7 +884,7 @@ export default function Landing() {
                   </span>
                 </div>
                 <div className="text-xs font-mono text-emerald-800 mt-3">
-                  Inclusive Pricing (No hidden +18% GST surcharge) · Simple ₹8/min overage · Extra DID +₹499/mo · Extra Channel +₹299/mo
+                  Extra DID +₹499/mo · Extra channel +₹299/mo · Check taxes and messaging fees in your quote.
                 </div>
               </div>
 
@@ -1071,8 +904,8 @@ export default function Landing() {
                     <ul className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-slate-200">
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> 300 Inbound Minutes / mo</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> 1 Channel + 1 Bridge DID (BYOC)</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Calendar Sync &amp; WhatsApp</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Standard or Privacy Recording Mode</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Internal calendar and optional WhatsApp</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Audio archiving disabled</li>
                     </ul>
                   </div>
                   <Link
@@ -1086,7 +919,7 @@ export default function Landing() {
                 {/* Growth (Highlighted in Cobalt) */}
                 <div className="p-6 rounded-2xl bg-white border-2 border-blue-600 ring-4 ring-blue-600/10 shadow-md flex flex-col justify-between space-y-6 relative">
                   <div className="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-blue-600 text-white font-mono text-[10px] font-bold uppercase tracking-wider shadow-xs">
-                    Most Popular
+                    Growth plan
                   </div>
                   <div className="space-y-4">
                     <span className="text-[10px] font-mono font-bold text-blue-700 uppercase tracking-wider">Best Value For SMBs</span>
@@ -1100,8 +933,8 @@ export default function Landing() {
                     <ul className="space-y-2.5 text-xs text-slate-800 pt-3 border-t border-slate-200 font-medium">
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> 800 Inbound Minutes / mo</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> 2 Channels + 1 Dedicated DID</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> Calendar + CRM Sync</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> WhatsApp + SMS Confirmations</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> Calendar + optional CRM export</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> Opt-in WhatsApp templates</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" /> Support: Mon–Fri 9 AM–7 PM IST</li>
                     </ul>
                   </div>
@@ -1128,7 +961,7 @@ export default function Landing() {
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> 2,000 Inbound Minutes / mo</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> 4 Concurrent Channels Included</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> 2 Dedicated DID Numbers</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Custom Scripts &amp; DPDP Vault</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Custom scripts and call review</li>
                     </ul>
                   </div>
                   <Link
@@ -1149,7 +982,7 @@ export default function Landing() {
                     <p className="text-xs text-slate-600">For BFSI entities, multi-city clinics, and regulated institutions.</p>
                     <ul className="space-y-2.5 text-xs text-slate-700 pt-3 border-t border-slate-200">
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Custom Channels &amp; Minute Pools</li>
-                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> BFSI 160-Series DID Support</li>
+                      <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Carrier and sector review required</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Best-Effort Carrier Architecture</li>
                       <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" /> Mon–Fri 9 AM–7 PM IST Onboarding</li>
                     </ul>
@@ -1179,10 +1012,10 @@ export default function Landing() {
               />
               <div className="relative space-y-4">
                 <h2 id="cta-heading" className="text-3xl sm:text-4xl font-extrabold text-white font-heading tracking-tight">
-                  Join 50,000+ Calls Handled Seamlessly Across India
+                  Put your front desk to the test
                 </h2>
                 <p className="text-sm text-slate-300 max-w-lg mx-auto">
-                  Go live with your inbound AI receptionist in under 24 hours. No hardware. No training. ₹0 setup fee.
+                  Try a sample enquiry. Live use requires a carrier, approved processing locations and business verification.
                 </p>
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                   <Link
@@ -1213,7 +1046,7 @@ export default function Landing() {
             <div className="col-span-2 space-y-4">
               <Logo size={26} />
               <p className="text-slate-600 leading-relaxed max-w-sm">
-                KishnaxAI Voice Agent SaaS — AI That Answers. Converts. Closes. Built specifically for Indian clinics, salons, real estate, and enterprises in 14 Indian languages.
+                KishnaxAI helps Indian businesses manage incoming calls and appointments.
               </p>
             </div>
 
@@ -1252,7 +1085,7 @@ export default function Landing() {
               <div className="font-mono text-[10px] uppercase tracking-wider text-slate-900 font-bold">Compliance</div>
               <ul className="space-y-2 font-medium">
                 <li><Link to="/compliance" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>DPDP Act 2023</Link></li>
-                <li><Link to="/compliance" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>RBI Fair Practices</Link></li>
+                <li><Link to="/compliance" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>Sector review</Link></li>
                 <li><Link to="/compliance" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>TRAI DLT &amp; DND</Link></li>
                 <li><Link to="/privacy" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>Privacy Policy</Link></li>
                 <li><Link to="/terms" className={`hover:text-blue-700 transition-colors rounded ${FOCUS_RING}`}>Terms of Service</Link></li>
@@ -1278,7 +1111,7 @@ export default function Landing() {
               <span>•</span>
               <Link to="/terms" className={`hover:text-slate-900 rounded ${FOCUS_RING}`}>Terms</Link>
               <span>•</span>
-              <Link to="/compliance" className={`hover:text-slate-900 rounded ${FOCUS_RING}`}>DPDP Consent Portal</Link>
+              <Link to="/compliance" className={`hover:text-slate-900 rounded ${FOCUS_RING}`}>Data rights</Link>
             </div>
           </div>
         </footer>

@@ -1,3 +1,4 @@
+from backend.privacy import provider_key
 import os
 import hashlib
 import math
@@ -19,7 +20,7 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> list[str]
 
 def _hash_embed(text: str, dim: int = 1536) -> list[float]:
     vec = [0.0] * dim
-    tokens = re.findall(r"[a-z0-9]+", str(text or "").lower())
+    tokens = re.findall(r"[a-z0-9\u0900-\u097f]+", str(text or "").lower())
     for t in tokens:
         h = int(hashlib.md5(t.encode()).hexdigest()[:8], 16)
         vec[h % dim] += 1.0
@@ -29,7 +30,7 @@ def _hash_embed(text: str, dim: int = 1536) -> list[float]:
 
 async def embed_query(text: str) -> list[float]:
     """Generate 1536-dim embedding for vector similarity search."""
-    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    openai_key = provider_key("OPENAI_API_KEY")
     if openai_key:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -62,7 +63,7 @@ async def retrieve_relevant_chunks(tenant_id: str, query: str = "", top_k: int =
         supabase = create_client(supabase_url, supabase_key)
         q_vec = await embed_query(query or "services pricing hours")
 
-        if os.getenv("OPENAI_API_KEY", "").strip():
+        if provider_key("OPENAI_API_KEY"):
             res = supabase.rpc(
                 "match_knowledge_chunks",
                 {

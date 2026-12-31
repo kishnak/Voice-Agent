@@ -16,7 +16,7 @@ services:
     plan: free
     rootDir: pipeline
     buildCommand: pip install --no-cache-dir -r requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn backend.main:app --no-access-log --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeploy: true
     envVars:
@@ -58,6 +58,19 @@ services:
         value: ap-south-1
       - key: AWS_S3_BUCKET
         value: kishnaxai-recordings-mumbai
+      # Singapore is outside the restricted deployment. Leave unset until reviewed.
+      - key: PROCESSING_POLICY
+        sync: false
+      - key: PROCESSORS_REVIEWED
+        sync: false
+      - key: TRANSFER_REVIEWED
+        sync: false
+      - key: CARRIER_RECORDING_OFF
+        sync: false
+      - key: SUPABASE_INDIA_VERIFIED
+        sync: false
+      - key: VERIFIED_DIDS_JSON
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -83,18 +96,6 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: AZURE_SPEECH_KEY
-        sync: false
-      - key: CALCOM_API_KEY
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: RESEND_FROM
-        value: KishnaxAI <onboarding@resend.dev>
-      - key: MSG91_AUTH_KEY
-        sync: false
-      - key: MSG91_SENDER_ID
-        value: VOICEA
-      - key: MSG91_WHATSAPP_NUMBER
         sync: false
       - key: AWS_ACCESS_KEY_ID
         sync: false
@@ -144,6 +145,19 @@ services:
         value: ap-south-1
       - key: AWS_S3_BUCKET
         value: kishnaxai-recordings-mumbai
+      # Singapore is outside the restricted deployment. Leave unset until reviewed.
+      - key: PROCESSING_POLICY
+        sync: false
+      - key: PROCESSORS_REVIEWED
+        sync: false
+      - key: TRANSFER_REVIEWED
+        sync: false
+      - key: CARRIER_RECORDING_OFF
+        sync: false
+      - key: SUPABASE_INDIA_VERIFIED
+        sync: false
+      - key: VERIFIED_DIDS_JSON
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -167,18 +181,6 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: AZURE_SPEECH_KEY
-        sync: false
-      - key: CALCOM_API_KEY
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: RESEND_FROM
-        value: KishnaxAI <onboarding@resend.dev>
-      - key: MSG91_AUTH_KEY
-        sync: false
-      - key: MSG91_SENDER_ID
-        value: VOICEA
-      - key: MSG91_WHATSAPP_NUMBER
         sync: false
       - key: RAZORPAY_KEY_ID
         sync: false

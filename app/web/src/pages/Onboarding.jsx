@@ -76,8 +76,8 @@ export default function Onboarding() {
       if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(kyc.pan.trim())) {
         return toast('Enter a valid 10-character PAN (e.g., ABCDE1234F) to submit KYC', 'err');
       }
-      if (!kyc.aadhaar_ref.trim() || !kyc.business_proof_id.trim()) {
-        return toast('Aadhaar/DigiLocker reference and Business Registration ID are required for KYC', 'err');
+      if (!kyc.business_proof_id.trim()) {
+        return toast('Business Registration ID is required for KYC', 'err');
       }
       if (!kyc.accepted_aup) {
         return toast('Accept the Inbound-Only Acceptable Use & Indemnity confirmation to submit KYC', 'err');
@@ -275,7 +275,7 @@ export default function Onboarding() {
                 <label className="field grow"><label>Business / Promoter PAN</label>
                   <input className="input" value={kyc.pan} onChange={setKycField('pan')} placeholder="AABCP1234F" />
                 </label>
-                <label className="field grow"><label>Aadhaar / DigiLocker Ref</label>
+                <label className="field grow"><label>Verification reference only (no OTP or Aadhaar number)</label>
                   <input className="input" value={kyc.aadhaar_ref} onChange={setKycField('aadhaar_ref')} placeholder="digilocker:ref-id" />
                 </label>
               </div>
@@ -304,16 +304,12 @@ export default function Onboarding() {
                 <input className="input" value={kyc.gbp_url} onChange={setKycField('gbp_url')} placeholder="https://maps.google.com/?cid=..." />
               </label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, marginBottom: 8 }}>
-                <input type="checkbox" checked={kyc.aadhaar_otp_verified} onChange={setKycField('aadhaar_otp_verified')} />
-                <span>Aadhaar / DigiLocker OTP verified</span>
-              </label>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, marginBottom: 8 }}>
                 <input type="checkbox" checked={kyc.is_bfsi} onChange={setKycField('is_bfsi')} />
                 <span>BFSI / Financial Services entity (requires DoT/TRAI 160-series DID approval)</span>
               </label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12 }}>
                 <input type="checkbox" checked={kyc.accepted_aup} onChange={setKycField('accepted_aup')} style={{ marginTop: 2 }} />
-                <span>I accept the <strong>Inbound-Only Acceptable Use Policy</strong>, DPDP Call Consent Mandate, and <strong>No Clinical / Legal / Financial Advice Indemnity</strong> (outbound automated calling is strictly prohibited).</span>
+                <span>I accept the inbound-only policy. I will obtain required permissions and exclude clinical, financial and legal advice.</span>
               </label>
             </div>
 
@@ -341,16 +337,16 @@ export default function Onboarding() {
               <div className="card" style={{ background: 'var(--bg-2)', borderColor: 'rgba(0,255,148,0.35)' }}>
                 <div className="face mb8">Keep my number (BYOC · Recommended #1)</div>
                 <div className="dim" style={{ fontSize: 12, lineHeight: 1.6 }}>
-                  Forward only No-Answer (<code>*61*</code>), Busy (<code>*67*</code>), and Unreachable (<code>*62*</code>) calls to your AI Forwarding Bridge Number. Cancel anytime with <code>##002#</code>.
+                  Ask your carrier to forward unanswered, busy or unreachable calls to the verified bridge. Use a separate staff line.
                 </div>
                 <button className="btn btn-primary btn-sm" style={{ width: '100%', marginTop: 12 }} onClick={() => provisionPhone('byoc')} disabled={busy}>
-                  Get BYOC Bridge Codes
+                  View carrier instructions
                 </button>
               </div>
               <div className="card" style={{ background: 'var(--bg-2)' }}>
                 <div className="face mb8">Provision AI Forwarding Bridge DID</div>
                 <div className="dim" style={{ fontSize: 12, lineHeight: 1.6 }}>
-                  Allocate a dedicated Indian inbound VoiceLink DID (unlocks after KYC approval). Keep Bridge DID internal only.
+                  Link an existing carrier-assigned inbound number after verification.
                 </div>
                 <button className="btn btn-sm" style={{ width: '100%', marginTop: 12 }} onClick={() => provisionPhone('new')} disabled={busy}>
                   Request Bridge DID

@@ -138,7 +138,7 @@ export default function Dashboard() {
           <div className="mt-3 text-2xl font-bold font-mono text-white tracking-tight">
             {stats.upcomingAppointments}
           </div>
-          <div className="mt-1 text-[11px] text-slate-500">Booked via Cal.com</div>
+          <div className="mt-1 text-[11px] text-slate-500">Internal calendar</div>
         </div>
       </div>
 

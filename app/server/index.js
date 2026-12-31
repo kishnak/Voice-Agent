@@ -1,4 +1,6 @@
 // server/index.js — Express app entry
+import reception from './routes/reception.js';
+import { receiveMeta,verifyMeta,startWorker } from './services/channels.js';
 import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
@@ -59,6 +61,9 @@ export async function createApp() {
   // Razorpay server-to-server webhook (rawBody HMAC checked, no user JWT)
   app.post('/api/webhooks/razorpay', razorpayWebhookHandler);
 
+  app.get('/api/webhooks/whatsapp',verifyMeta);
+  app.post('/api/webhooks/whatsapp',receiveMeta);
+  app.use('/api/reception',reception);
   app.use('/api/auth', authRoutes);
   app.use('/api/tenants', tenantRoutes);
   app.use('/api/dashboard', dashboardRoutes);
@@ -96,6 +101,7 @@ export async function createApp() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = await createApp();
   startWatchdog();
+  startWorker();
   const mode = modeSummary();
   app.listen(config.port, () => {
     console.log(`\n🎙️  KishnaxAI Voice Agent server → http://localhost:${config.port}`);

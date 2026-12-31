@@ -30,7 +30,7 @@ const SCENARIOS = {
     turns: [
       {
         role: 'system',
-        label: 'Frame-1 DPDP Disclosure (Auto-Played Before AI Turn)',
+        label: 'Illustrative legacy recording notice',
         text: 'Namaste, yeh call appointment booking aur quality ke liye record ki ja sakti hai. Sehmat na hone par aap call kaat sakte hain. This call may be recorded for booking and quality.',
         voiceId: 'sarvam_bulbul_v2',
         language: 'hi-IN',
@@ -63,7 +63,7 @@ const SCENARIOS = {
       {
         role: 'tool',
         label: 'Tool Executed · book_appointment',
-        text: 'Booked slot: Tomorrow 11:00 AM · Teeth Cleaning (₹1,200) · Cal.com & portal ledger updated.',
+        text: 'Booked slot: Tomorrow 11:00 AM · Teeth Cleaning (₹1,200) · sample calendar entry.',
         speak: false,
       },
       {
@@ -88,7 +88,7 @@ const SCENARIOS = {
     turns: [
       {
         role: 'system',
-        label: 'Frame-1 DPDP Disclosure (Auto-Played Before AI Turn)',
+        label: 'Illustrative legacy recording notice',
         text: 'Namaste, yeh call appointment booking aur quality ke liye record ki ja sakti hai. This call may be recorded for booking and quality.',
         voiceId: 'sarvam_bulbul_v2',
         language: 'hi-IN',
@@ -300,7 +300,7 @@ export default function ShowcaseDemo() {
             Hear How KishnaxAI Answers Customers in Hindi &amp; English
           </h1>
           <p className="text-sm text-slate-400">
-            Preview realistic inbound reception flows with Frame-1 DPDP consent, human Hindi/Hinglish voice switching, grounded fee quotes, and instant booking confirmations.
+            Prerecorded examples only. These older scripts illustrate a possible conversation. They do not reflect current recording settings, book visits or send messages.
           </p>
         </div>
 
@@ -498,23 +498,23 @@ export default function ShowcaseDemo() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-5 rounded-2xl bg-[#0d0d1a] border border-white/10 space-y-2">
             <ShieldCheck className="w-5 h-5 text-[#00ff94]" />
-            <div className="font-bold text-sm">3-Layer Safety + DPDP Frame-1 Consent</div>
+            <div className="font-bold text-sm">Opening notice and staff escalation</div>
             <p className="text-slate-400 leading-relaxed">
-              Every call starts with mandatory bilingual recording notice. Zero clinical diagnoses, dosages, or unverified legal advice — plus 108/112 emergency deflection.
+              Live reception introduces the AI. Verify required permissions and maintain human alternatives.
             </p>
           </div>
           <div className="p-5 rounded-2xl bg-[#0d0d1a] border border-white/10 space-y-2">
             <CalendarCheck className="w-5 h-5 text-cyan-400" />
-            <div className="font-bold text-sm">BYOC Keep-Your-Number + Cal.com Booking</div>
+            <div className="font-bold text-sm">Carrier forwarding and internal calendar</div>
             <p className="text-slate-400 leading-relaxed">
-              Forward unanswered/busy calls from Airtel, Jio, Vi, or BSNL (*61*/*67*/*62*) directly to your AI Forwarding Bridge DID.
+              Ask your provider to configure and test forwarding for busy, unanswered and unreachable calls.
             </p>
           </div>
           <div className="p-5 rounded-2xl bg-[#0d0d1a] border border-white/10 space-y-2">
             <Clock className="w-5 h-5 text-violet-400" />
             <div className="font-bold text-sm">Transparent Plans · Starting ₹2,999/mo</div>
             <p className="text-slate-400 leading-relaxed">
-              Starter ₹2,999 (300 mins) · Growth ₹4,999 (800 mins) · Agency ₹12,999 (2,000 mins). Simple ₹8/min overage, 10% off annual, inclusive MSME pricing.
+              Starter ₹2,999 (300 mins) · Growth ₹4,999 (800 mins) · Agency ₹12,999 (2,000 mins). Simple ₹8/min overage, 10% off annual, confirm taxes in the order.
             </p>
           </div>
         </div>

@@ -126,8 +126,8 @@ DPDP_CONSENT_STANDARD = (
 )
 
 DPDP_CONSENT_PRIVACY = (
-    "नमस्ते, यह कॉल अपॉइंटमेंट बुकिंग के लिए एआई रिसेप्शनिस्ट द्वारा संभाली जा रही है; "
-    "ऑडियो रिकॉर्ड नहीं हो रहा है। This call is handled by an AI receptionist for booking without audio recording."
+    "नमस्ते, मैं एआई रिसेप्शनिस्ट हूँ। सवाल और बुकिंग के लिए बातचीत का टेक्स्ट रखा जाता है। "
+    "आप स्टाफ से बात कर सकते हैं। AI reception processes speech and saves text for enquiries and bookings. Ask for staff anytime."
 )
 
 

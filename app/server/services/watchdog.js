@@ -4,8 +4,6 @@
 import { config, isLocalMockDev, isReal } from '../config.js';
 import { db } from '../db/store.js';
 import { getResellerProfile, listWebsocketManagement } from './telephony.js';
-import { sendEmail } from './integrations/resend.js';
-import { sendWhatsApp } from './integrations/msg91.js';
 
 const WALLET_MIN_INR = Number(process.env.VOICELINK_MIN_WALLET_INR || 1500);
 const ALERT_COOLDOWN_MS = 60 * 60 * 1000; // 1 alert/hour max
@@ -64,17 +62,7 @@ export async function runWatchdogCheck() {
       console.warn(`[watchdog] ${reason}`);
       if (Date.now() - lastWalletAlertAt > ALERT_COOLDOWN_MS) {
         lastWalletAlertAt = Date.now();
-        await sendEmail({
-          to: config.adminAlertEmail,
-          subject: `[CRITICAL] KishnaxAI VoiceLink Wallet Low (₹${walletBalanceInr})`,
-          text: `${reason}. Recharge immediately at VoiceLink dashboard to prevent DID/channel suspension.`,
-        }).catch(() => {});
-        if (config.adminAlertPhone) {
-          await sendWhatsApp({
-            to: config.adminAlertPhone,
-            message: `CRITICAL: KishnaxAI VoiceLink wallet is ₹${walletBalanceInr} (< ₹${WALLET_MIN_INR}). Recharge immediately.`,
-          }).catch(() => {});
-        }
+        console.warn('[watchdog] Check carrier funding in the authenticated admin portal.');
       }
     }
   } catch (err) {

@@ -1,12 +1,12 @@
 // server/routes/tenants.js — business setup, settings, phone, go-live
 import { Router } from 'express';
 import { db } from '../db/store.js';
-import { PLANS } from '../config.js';
+import { PLANS, isLocalMockDev } from '../config.js';
 import { slugify } from '../lib/ids.js';
 import { authRequired } from '../middleware/authRequired.js';
 import { loadTenant, tenantRequired } from '../middleware/tenant.js';
 import {
-  provisionNumber,
+  provisionNumber, routeReady,
   sipForwardingInstructions,
   releaseVoiceLinkDid,
   releaseVoiceLinkChannel,
@@ -47,6 +47,7 @@ router.post('/', async (req, res, next) => {
       greeting: b.greeting || '',
       escalation_number: b.escalation_number || '',
       phone_number: '',
+      call_recording: 0,
       sip_uri: '',
       plan: plan.id,
       minutes_used: 0,
@@ -88,7 +89,7 @@ router.patch('/me', tenantRequired, async (req, res, next) => {
       'english_model',
       'regional_model',
       'code_switch_sensitivity',
-      'call_recording',
+
       'public_business_number',
       'byoc_carrier',
       'overage_enabled',
@@ -101,7 +102,7 @@ router.patch('/me', tenantRequired, async (req, res, next) => {
     const escRaw = patch.escalation_number ?? req.tenant.escalation_number ?? '';
     const phoneRaw = req.tenant.phone_number ?? '';
     const pubRaw = patch.public_business_number ?? req.tenant.public_business_number ?? '';
-    const normalize = (s) => String(s || '').replace(/\D/g, '').replace(/^91/, '');
+    const normalize = (s) => String(s || '').replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '');
     const escN = normalize(escRaw);
     if (escN && phoneRaw && escN === normalize(phoneRaw)) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Escalation number must not match your AI bridge DID (call loop risk). Use your personal mobile or a different backup line.' });
@@ -110,7 +111,7 @@ router.patch('/me', tenantRequired, async (req, res, next) => {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Escalation number must not match your public business number (call loop risk).' });
     }
 
-    if (req.body?.plan && PLANS[req.body.plan]) {
+    if (isLocalMockDev() && req.body?.plan && PLANS[req.body.plan]) {
       patch.plan = req.body.plan;
       patch.minutes_limit = PLANS[req.body.plan].minutes;
     }
@@ -238,17 +239,17 @@ router.post('/me/apply-template', tenantRequired, async (req, res, next) => {
 
     const tenant = await db.update('tenants', req.tenant.id, patch);
 
-    if (syncIndustryData) {
+    if (syncIndustryData && isLocalMockDev()) {
       const templateId = template.id || 'healthcare_clinic';
       // Sync Contacts
       const existingContacts = await db.select('contacts', { where: { tenant_id: req.tenant.id } });
-      for (const c of existingContacts) await db.delete('contacts', c.id);
+      for (const c of existingContacts) await db.remove('contacts', c.id);
       const newContacts = getIndustryContacts(req.tenant.id, templateId);
       for (const c of newContacts) await db.insert('contacts', c);
 
       // Sync Appointments
       const existingAppts = await db.select('appointments', { where: { tenant_id: req.tenant.id } });
-      for (const a of existingAppts) await db.delete('appointments', a.id);
+      for (const a of existingAppts) await db.remove('appointments', a.id);
       const newAppts = getIndustryAppointments(req.tenant.id, templateId);
       for (const a of newAppts) await db.insert('appointments', a);
     }
@@ -264,7 +265,7 @@ router.post('/me/phone', tenantRequired, async (req, res, next) => {
   try {
     const t = req.tenant;
     // Gate 2: KYC approved + subscription active, OR internal_test_sandbox override
-    const gate2Ok = (t.kyc_status === 'approved' && t.subscription_status !== 'cancelled') || t.internal_test_sandbox;
+    const gate2Ok = (t.kyc_status === 'approved' && t.subscription_status === 'active') || (isLocalMockDev() && t.internal_test_sandbox);
     if (!gate2Ok) {
       return res.status(403).json({ code: 'KYC_REQUIRED', error: 'Phone number provisioning requires KYC approval and an active paid plan.' });
     }
@@ -274,22 +275,23 @@ router.post('/me/phone', tenantRequired, async (req, res, next) => {
     }
 
     if (req.body?.mode === 'byoc') {
+      if(!routeReady(t))return res.status(409).json({error:'Verify the carrier allocation first.'});
       const bridgeDid = t.phone_number || '';
       const info = sipForwardingInstructions(t.slug, bridgeDid);
       const byocCarrier = req.body.carrier || t.byoc_carrier || null;
       const updated = await db.update('tenants', t.id, { sip_uri: info.sipUri, byoc_carrier: byocCarrier });
-      await db.insert('events', { tenant_id: t.id, type: 'byoc', message: `BYOC forwarding configured (carrier: ${byocCarrier || 'any'})` });
+      await db.insert('events', { tenant_id: t.id, type: 'byoc', message: `BYOC instructions requested (carrier: ${byocCarrier || 'any'})` });
       return res.json({ tenant: updated, forwarding: info });
     }
 
     const isBfsi = t.is_bfsi || false;
-    const { number, provider } = await provisionNumber({ isBfsi });
-    if (isBfsi) {
+    const { number, provider } = await provisionNumber({ tenantId:t.id });
+    if (isBfsi && isLocalMockDev()) {
       await requestBfsi160Did(t.slug).catch((e) => console.warn('[phone] BFSI 160 request warn:', e.message));
     }
 
     // Anti-loop: new DID must not equal escalation number
-    const normalize = (s) => String(s || '').replace(/\D/g, '').replace(/^91/, '');
+    const normalize = (s) => String(s || '').replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '');
     const escN = normalize(t.escalation_number);
     if (escN && normalize(number) === escN) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Provisioned DID clashes with your escalation number — call loop risk. Please update your escalation number first.' });
@@ -321,8 +323,11 @@ router.post('/me/kyc', tenantRequired, async (req, res, next) => {
     if (!PAN_RE.test(pan)) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Valid 10-character Business/Signatory PAN is required (e.g., ABCDE1234F).' });
     }
-    if (!aadhaarRef) {
-      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Aadhaar / DigiLocker verification reference is required.' });
+    if (/^\d{12}$/.test(aadhaarRef.replace(/[- ]/g,''))) {
+      return res.status(400).json({error:'Use a provider verification reference only. Do not enter Aadhaar.'});
+    }
+    if (aadhaarRef && !/^[a-zA-Z][a-zA-Z0-9:_-]{2,99}$/.test(aadhaarRef)) {
+      return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Use a provider reference, starting with a letter, or leave it blank.' });
     }
     if (!proofType || !proofId) {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'Business registration proof type and ID (Udyam / GST / Clinical / Shop & Est.) are required.' });
@@ -337,10 +342,10 @@ router.post('/me/kyc', tenantRequired, async (req, res, next) => {
       return res.status(400).json({ code: 'VALIDATION_ERROR', error: 'You must accept the Inbound-Only AUP and No Clinical/Legal Advice Indemnity before submitting KYC.' });
     }
     const patch = {
-      kyc_status: 'submitted',
-      kyc_pan: pan,
+      kyc_status: 'submitted', is_live:false,
+      kyc_pan: '******'+pan.slice(-4),
       kyc_aadhaar_ref: aadhaarRef,
-      kyc_aadhaar_otp_verified: b.aadhaar_otp_verified === true,
+      kyc_aadhaar_otp_verified: false,
       kyc_business_proof_type: proofType,
       kyc_business_proof_id: proofId,
       kyc_website_url: websiteUrl || null,
@@ -366,8 +371,9 @@ router.post('/me/live', tenantRequired, async (req, res, next) => {
     const is_live = req.body?.live !== false;
 
     if (is_live) {
+      if(!routeReady(t))return res.status(403).json({error:'Verify the carrier number, KYC and active account before going live.'});
       // Gate 2 check
-      const gate2Ok = (t.kyc_status === 'approved' && t.subscription_status !== 'cancelled') || t.internal_test_sandbox;
+      const gate2Ok = (t.kyc_status === 'approved' && t.subscription_status === 'active') || (isLocalMockDev() && t.internal_test_sandbox);
       if (!gate2Ok) {
         return res.status(403).json({ code: 'KYC_REQUIRED', error: 'Going live requires KYC approval and an active paid plan.' });
       }

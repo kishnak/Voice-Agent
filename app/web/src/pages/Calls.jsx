@@ -136,9 +136,9 @@ export default function Calls() {
                             LEGAL HOLD
                           </span>
                         )}
-                        {c.dpdp_consent_at && (
+                        {c.notice_at && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
-                            DPDP CONSENT
+                            NOTICE INITIATED
                           </span>
                         )}
                         {c.deleted_audio_at && (

@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
   };
 
   const signup = async (email, password, name) => {
-    const { token, user } = await api.post('/auth/signup', { email, password, name });
+    const { token, user } = await api.post('/auth/signup', { email, password, name, terms_version:'2026-12-31' });
     setToken(token);
     setUser(user);
     await refresh();

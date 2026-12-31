@@ -5,6 +5,6 @@ export function notFound(req, res) {
 
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
-  console.error('[error]', err?.message || err);
-  res.status(err.status || 500).json({ error: err?.message || 'Internal server error' });
+  if(!err.status) console.error('[error] request failed',req.method);
+  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : 'Request unverified. Refresh before retrying.' });
 }

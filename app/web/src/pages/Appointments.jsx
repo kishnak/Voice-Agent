@@ -18,12 +18,30 @@ import {
 import { api } from '../api.js';
 import { useToast, Spinner, Empty, StatusTag } from '../components/ui.jsx';
 
+import { useLocation } from 'react-router-dom';
 export default function Appointments() {
+  const source=useLocation().state?.source;
+  useEffect(()=>{if(source?.id)openCalendar(null,source);},[source?.id]);
   const toast = useToast();
   const [appts, setAppts] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('upcoming'); // all | upcoming | confirmed | pending | past | cancelled
+  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID());
+  const [moving,setMoving]=useState(null);
+  const [day,setDay]=useState('');
+  const [slots,setSlots]=useState([]);
+  useEffect(()=>{
+    let stale=false;
+    setSlots([]);
+    if(day)api.get('/appointments/slots?date='+day).then(r=>{if(!stale)setSlots(r.slots);}).catch(()=>{if(!stale)toast('Calendar unavailable','err');});
+    return ()=>{stale=true;};
+  },[day]);
+  function openCalendar(a=null,call=null){
+    setDay('');setRequestKey(crypto.randomUUID());setMoving(a);
+    setNewAppt({contact_name:a?.contact?.name||'',call_id:call?.id,contact_phone:call?.phone||a?.contact?.phone||'',service:a?.service||'Appointment',datetime:''});
+    setShowModal(true);
+  }
   const [showModal, setShowModal] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newAppt, setNewAppt] = useState({
@@ -53,7 +71,11 @@ export default function Appointments() {
 
   const updateStatus = async (id, status) => {
     try {
-      await api.patch(`/appointments/${id}`, { status });
+      const a=appts.find(x=>x.id===id);
+      const amount=status==='attended'?prompt('Payment received for this visit in ₹. Use 0 for an unpaid visit.'):'0';
+      if(amount===null)return;
+      if(!amount.trim()||!Number.isFinite(Number(amount))||Number(amount)<0) return toast('Check amount','err');
+      await api.patch(`/appointments/${id}`, {status,version:a.version,paid_inr:Number(amount)});
       toast(`Appointment marked as ${status}`, 'ok');
       load();
     } catch (e) {
@@ -64,34 +86,13 @@ export default function Appointments() {
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!newAppt.datetime) return toast('Please select date and time', 'err');
-    if (!newAppt.contact_name && !newAppt.contact_phone) return toast('Please enter contact name or phone', 'err');
+    if (!moving && (!newAppt.contact_name || !newAppt.contact_phone)) return toast('Please enter contact name and phone', 'err');
 
     setCreating(true);
     try {
-      // Find or create contact
-      let contactId = null;
-      if (newAppt.contact_phone) {
-        const existing = contacts.find((c) => c.phone === newAppt.contact_phone);
-        if (existing) {
-          contactId = existing.id;
-        } else {
-          const res = await api.post('/contacts', {
-            name: newAppt.contact_name,
-            phone: newAppt.contact_phone,
-            notes: 'Auto-created via appointment booking',
-          });
-          contactId = res.contact?.id;
-        }
-      }
-
-      await api.post('/appointments', {
-        contact_id: contactId,
-        datetime: new Date(newAppt.datetime).toISOString(),
-        service: newAppt.service,
-        status: 'confirmed',
-        notes: newAppt.notes,
-      });
-
+      if(moving)await api.patch('/appointments/'+moving.id,{datetime:newAppt.datetime,status:'confirmed',version:moving.version});
+      else await api.post('/appointments',{name:newAppt.contact_name,phone:newAppt.contact_phone,call_id:newAppt.call_id,
+        datetime:newAppt.datetime,service:newAppt.service,request_key:requestKey});
       toast('Appointment scheduled successfully!', 'ok');
       setShowModal(false);
       setNewAppt({
@@ -124,7 +125,7 @@ export default function Appointments() {
       return t >= todayStart.getTime() && t <= todayEnd.getTime() && a.status !== 'cancelled';
     });
     const confirmed = appts.filter((a) => a.status === 'confirmed');
-    const cancelled = appts.filter((a) => a.status === 'cancelled');
+    const cancelled = appts.filter((a) => ['cancelled','no-show'].includes(a.status));
 
     return {
       total: appts.length,
@@ -159,19 +160,19 @@ export default function Appointments() {
   if (!appts) return <Spinner label="Loading appointments…" />;
 
   return (
-    <div className="space-y-6 fade pb-12">
+    <div className="space-y-6 pb-12 min-w-0">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-mono tracking-widest text-emerald-400 uppercase font-semibold">
-            Cal.com &amp; Telephony Bookings
+            Internal calendar · India time
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
             Appointments
           </h1>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={() => openCalendar()}
           className="btn btn-primary self-start sm:self-auto flex items-center gap-2"
         >
           <Plus className="w-4 h-4" />
@@ -339,11 +340,11 @@ export default function Appointments() {
                             </span>
                           )}
                           <span className="text-white font-medium">
-                            {d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            {d.toLocaleDateString('en-IN', {timeZone:'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                         </div>
                         <div className="text-slate-400 text-[11px] mt-0.5">
-                          {d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                          {d.toLocaleTimeString('en-IN', {timeZone:'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
                         </div>
                       </td>
 
@@ -355,19 +356,13 @@ export default function Appointments() {
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Direct WhatsApp link */}
-                          {phoneClean && (
-                            <a
-                              href={`https://wa.me/${phoneClean}?text=Hello%20${encodeURIComponent(a.contact?.name || '')},%20this%20is%20a%20reminder%20for%20your%20appointment%20on%20${encodeURIComponent(d.toLocaleDateString())}%20at%20${encodeURIComponent(d.toLocaleTimeString())}.`}
-                              target="_blank"
-                              rel="noreferrer"
-                              title="Send WhatsApp confirmation"
-                              className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition-all"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                            </a>
-                          )}
-
+                          {['confirmed','pending'].includes(a.status)&&
+                            <button className="btn text-xs" onClick={()=>openCalendar(a)}>Move</button>}
+                          {a.status==='confirmed'&&d.getTime()<=Date.now()&&<>
+                            <button className="btn text-xs" onClick={()=>updateStatus(a.id,'attended')}>Attended</button>
+                            <button className="btn text-xs" onClick={()=>updateStatus(a.id,'no-show')}>No-show</button>
+                          </>}
+                          {a.status==='attended'&&<span>₹{a.paid_inr}</span>}
                           {/* Direct Phone link */}
                           {phoneClean && (
                             <a
@@ -380,7 +375,7 @@ export default function Appointments() {
                           )}
 
                           {/* Confirm */}
-                          {a.status !== 'confirmed' && a.status !== 'cancelled' && (
+                          {a.status==='pending' && (
                             <button
                               onClick={() => updateStatus(a.id, 'confirmed')}
                               className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold transition-all"
@@ -390,7 +385,7 @@ export default function Appointments() {
                           )}
 
                           {/* Cancel */}
-                          {a.status !== 'cancelled' && (
+                          {['confirmed','pending'].includes(a.status) && (
                             <button
                               onClick={() => updateStatus(a.id, 'cancelled')}
                               className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-[11px] font-semibold transition-all"
@@ -412,15 +407,15 @@ export default function Appointments() {
       {/* Manual Booking Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md p-6 rounded-3xl bg-[#090b14] border border-white/15 shadow-2xl space-y-5">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto p-5 rounded-3xl bg-[#090b14] border border-white/15 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                   <Calendar className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">Manual Booking</h3>
-                  <p className="text-[11px] text-slate-400">Lock appointment in calendar &amp; dispatch token</p>
+                  <h3 className="text-base font-bold text-white">{moving?'Move appointment':'Manual booking'}</h3>
+                  <p className="text-[11px] text-slate-400">Save the slot and queue eligible updates</p>
                 </div>
               </div>
               <button
@@ -437,7 +432,7 @@ export default function Appointments() {
                 <input
                   type="text"
                   required
-                  value={newAppt.contact_name}
+                  disabled={!!moving} value={newAppt.contact_name}
                   onChange={(e) => setNewAppt({ ...newAppt, contact_name: e.target.value })}
                   placeholder="e.g. Rahul Sharma"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/60"
@@ -445,11 +440,11 @@ export default function Appointments() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-medium">Phone Number (WhatsApp Token Dispatch)</label>
+                <label className="text-slate-300 font-medium">Mobile number (no automatic opt-in)</label>
                 <input
                   type="tel"
                   required
-                  value={newAppt.contact_phone}
+                  disabled={!!moving} value={newAppt.contact_phone}
                   onChange={(e) => setNewAppt({ ...newAppt, contact_phone: e.target.value })}
                   placeholder="+91 98765 43210"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/60 font-mono"
@@ -461,7 +456,7 @@ export default function Appointments() {
                 <input
                   type="text"
                   required
-                  value={newAppt.service}
+                  disabled={!!moving} value={newAppt.service}
                   onChange={(e) => setNewAppt({ ...newAppt, service: e.target.value })}
                   placeholder="e.g. Dental Checkup / Hair Styling / Site Visit"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/60"
@@ -469,27 +464,17 @@ export default function Appointments() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-medium">Date &amp; Time Slot</label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={newAppt.datetime}
-                  onChange={(e) => setNewAppt({ ...newAppt, datetime: e.target.value })}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60 font-mono"
-                />
+                <label>Date in India
+                  <input className="block bg-slate-900 border border-slate-600 rounded-lg p-2 w-full" type="date" required value={day}
+                    onChange={e=>{setDay(e.target.value);setNewAppt({...newAppt,datetime:''});}}/>
+                </label>
+                <label>Available slots · IST
+                  <select className="block bg-slate-900 border border-slate-600 rounded-lg p-2 w-full" value={newAppt.datetime} required onChange={e=>setNewAppt({...newAppt,datetime:e.target.value})}>
+                    <option value="">{day&&!slots.length?'No openings. Check Reception desk → Calendar.':'Choose a time'}</option>
+                    {slots.map(x=><option key={x} value={x}>{new Date(x).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'})}</option>)}
+                  </select>
+                </label>
               </div>
-
-              <div className="space-y-1.5">
-                <label className="text-slate-300 font-medium">Internal Notes (Optional)</label>
-                <textarea
-                  rows={2}
-                  value={newAppt.notes}
-                  onChange={(e) => setNewAppt({ ...newAppt, notes: e.target.value })}
-                  placeholder="e.g. Prefers Dr. Meera, booked over phone"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500/60"
-                />
-              </div>
-
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
                 <button
                   type="button"
